@@ -13,10 +13,10 @@
 
 ## 安全取回旧版
 
-在仓库根目录执行以下命令，将此版本解压至新的临时目录。当前文件和索引数据库保持原样。
+在从 GitHub 克隆的仓库根目录执行以下命令，将此版本解压至新的临时目录。当前文件和索引数据库保持原样。
 
 ```sh
-dest=$(mktemp -d) && git archive task-sync/v0.1.0 projects/task-sync | tar -x -C "$dest" && echo "$dest"
+dest=$(mktemp -d) && git archive 96920a04c74b8f591d239109c3eacb607f9b32c9 projects/task-sync | tar -x -C "$dest" && echo "$dest"
 ```
 
 可先比较两个版本的脚本，再决定是否替换。此版本不包含历史聊天、任务成品或本机数据库。
