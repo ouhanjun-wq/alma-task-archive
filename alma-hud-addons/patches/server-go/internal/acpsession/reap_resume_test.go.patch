@@ -1,0 +1,9 @@
+--- a/server-go/internal/acpsession/reap_resume_test.go
++++ b/server-go/internal/acpsession/reap_resume_test.go
+@@ -93,5 +93,5 @@ func TestIdleLimitsSetting(t *testing.T) {
+ 		t.Fatalf("reap: %v", got)
+ 	}
+-	r.advance(20 * time.Minute)
++	r.advance(ttl - AcpIdleTTL)
+ 	if got := r.m.ReapIdle(r.m.d.Now()); !reflect.DeepEqual(got, []string{"t2:p"}) {
+ 		t.Fatalf("ttl reap: %v", got)

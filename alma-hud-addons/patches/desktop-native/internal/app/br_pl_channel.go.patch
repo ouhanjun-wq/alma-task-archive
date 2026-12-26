@@ -1,0 +1,25 @@
+--- a/desktop-native/internal/app/br_pl_channel.go
++++ b/desktop-native/internal/app/br_pl_channel.go
+@@ -110,5 +110,11 @@ func (a *App) brPlRun(ctx context.Context, ch *brPlChannel) {
+ 		if err == nil {
+ 			sock := &api.Socket{URL: ch.client.WSURL(host.Socket)}
+-			sock.OnEvent = func(ev api.Event) { a.update(func() { a.brPlHandle(ctx, ch, ev) }) }
++			sock.OnEvent = func(ev api.Event) {
++				if ev.Type == "plugin_statusbar_update" && a.win != nil {
++					a.win.Post(func() { a.brPlHandle(ctx, ch, ev) })
++					return
++				}
++				a.update(func() { a.brPlHandle(ctx, ch, ev) })
++			}
+ 			// The server re-sends what is still pending after hello; close
+ 			// what this side shows so a request that ended while the socket
+@@ -184,6 +190,7 @@ func (a *App) brPlHandle(ctx context.Context, ch *brPlChannel, ev api.Event) {
+ 			})
+ 		}
+-		qwPlSetStatusBar(p1PlBarFilter(items)) // p1: fixture plugins off non-plugin shots (p1_plbar.go)
+-		a.plpRedraw()                          // the composers of the other windows
++		if qwPlSetStatusBar(p1PlBarFilter(items)) {
++			a.updateMainOnly(func() {})
++		}
+ 	case "plugin_notification_show":
+ 		var d brPlNotificationShow

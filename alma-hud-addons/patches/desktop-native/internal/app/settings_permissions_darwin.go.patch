@@ -1,0 +1,31 @@
+--- a/desktop-native/internal/app/settings_permissions_darwin.go
++++ b/desktop-native/internal/app/settings_permissions_darwin.go
+@@ -5,4 +5,5 @@ package app
+ import (
+ 	"sync"
++	"sync/atomic"
+ 	"unsafe"
+ 
+@@ -26,4 +27,5 @@ func init() {
+ 
+ var permOnce sync.Once
++var screenRequest atomic.Bool
+ var (
+ 	permAXTrusted            func() bool
+@@ -80,5 +82,5 @@ func permProbeOS() permPlatform {
+ 	return permPlatform{platform: "darwin", supported: true, items: []permItem{
+ 		{key: "accessibility", granted: permAccessibilityGranted(), required: true},
+-		{key: "screen_recording", granted: permScreenGranted(), required: true},
++		{key: "screen_recording", granted: permScreenGranted(), required: false},
+ 	}}
+ }
+@@ -98,7 +100,8 @@ func permRequestOS(key string) {
+ 		openExternal(permPrivacyPaneURL("Privacy_Accessibility"))
+ 	case "screen_recording":
+-		if permScreenGranted() {
++		if permScreenGranted() || !screenRequest.CompareAndSwap(false, true) {
+ 			return
+ 		}
++		defer screenRequest.Store(false)
+ 		if permCGRequest != nil {
+ 			permCGRequest()

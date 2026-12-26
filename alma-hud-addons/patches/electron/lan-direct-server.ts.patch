@@ -1,0 +1,8 @@
+--- a/electron/lan-direct-server.ts
++++ b/electron/lan-direct-server.ts
+@@ -496,4 +496,5 @@ export class LanDirectServer {
+             localPort: this.localPort,
+             phoneProof: this.phoneProof,
++            phoneScreen: true,
+             lan: () => this.candidates(),
+             send: data => {

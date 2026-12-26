@@ -1,0 +1,37 @@
+--- a/desktop-native/internal/sidecar/fa6_claim.go
++++ b/desktop-native/internal/sidecar/fa6_claim.go
+@@ -10,4 +10,5 @@ import (
+ 	"os"
+ 	"path/filepath"
++	"runtime"
+ 	"strconv"
+ 	"strings"
+@@ -247,5 +248,5 @@ func fa6MaybeUpgradeDaemon(ctx context.Context, base string, port int, h HealthI
+ 	log.Printf("backend: background daemon on port %d is stale (running version=%q goVersion=%q mismatch=%v exec=%q, bundle version=%q exec=%q); updating service and restarting",
+ 		port, h.Version, h.GoVersion, h.VersionMismatch, h.ExecPath, wantVer, spec.Program)
+-	if err := fa6Daemon.install(spec); err != nil {
++	if err := fa6Apply(ctx, spec); err != nil {
+ 		log.Printf("backend: background daemon upgrade failed: %v", err)
+ 		return ProbeHealth(ctx, base)
+@@ -346,5 +347,5 @@ func fa6StartInstalledDaemon(ctx context.Context, base string, port int, opts Op
+ 		return false
+ 	}
+-	if err := fa6Daemon.install(spec); err != nil {
++	if err := fa6Apply(ctx, spec); err != nil {
+ 		log.Printf("backend: failed to start installed daemon: %v", err)
+ 		return false
+@@ -511,2 +512,14 @@ func fa6ForeignUser(ctx context.Context, base string) bool {
+ 	return ok && h.isForeignUser()
+ }
++
++// Match the rendered config, including program and arguments, before restarting.
++func fa6Apply(ctx context.Context, spec daemon.Spec) error {
++	if runtime.GOOS == "darwin" && fa6Daemon.restart != nil {
++		if want, err := daemon.RenderLaunchdPlist(spec); err == nil {
++			if b, err := os.ReadFile(daemon.ConfigPath()); err == nil && string(b) == want {
++				return fa6Daemon.restart(ctx)
++			}
++		}
++	}
++	return fa6Daemon.install(spec)
++}

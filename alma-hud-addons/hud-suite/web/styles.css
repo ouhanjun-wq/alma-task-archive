@@ -279,9 +279,9 @@ body[data-power="ac"] .conn-dot:not(.is-offline):not(.is-stale)::after {
   line-height: 1.4;
 }
 
-.palette-dots { display: inline-flex; align-items: center; gap: 4px; }
+.palette-dots { display: inline-flex; align-items: center; gap: 9px; padding-inline: 4px; }
 .pdot {
-  width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.16);
+  width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.16);
   cursor: pointer; padding: 0;
 }
 .pdot.is-active { box-shadow: 0 0 0 1.5px var(--paper), 0 0 0 2.8px var(--accent); }
@@ -333,7 +333,9 @@ body[data-view="goals"] #pane-goals { display: flex; }
 #pane-goals { overflow: auto; overscroll-behavior: contain; background: var(--bg); }
 
 /* 模块 1：瘦身嵌入版 HUDChat */
-#pane-hudchat { background: var(--bg); }
+/* Retain the iframe viewport between tabs; display:none discards WebKit layout. */
+#pane-hudchat { background: var(--bg); display:flex; position:absolute; inset:0; }
+body:not([data-view="hudchat"]) #pane-hudchat { visibility:hidden; pointer-events:none; opacity:0; }
 .hudchat-frame { width: 100%; height: 100%; border: 0; display: block; background: var(--bg); flex: 1; }
 .hudchat-fallback {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -541,7 +543,7 @@ body[data-power="ac"] .flow-node.is-running {
   user-select: none; touch-action: none;
 }
 .canvas-viewport.is-panning { cursor: grabbing; }
-.canvas-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.canvas-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: auto; }
 .stage-bands { position: absolute; inset: 0; pointer-events: none; }
 .stage-band { position: absolute; top: 20px; bottom: 24px; border-radius: 18px; background: color-mix(in srgb, var(--side) 55%, transparent); border: 1px solid color-mix(in srgb, var(--line) 72%, transparent); }
 .stage-band-head { position: absolute; top: 12px; left: 15px; right: 15px; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; color: var(--second); font-weight: 640; }
@@ -952,6 +954,21 @@ body[data-theme="dark"] .hm-hour-cell:is([data-lv="3"], [data-lv="4"]) { color: 
 .rc-foot { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: var(--mute); margin-top: 2px; }
 .rc-spd { color: var(--done); font-weight: 600; }
 
+/* Keep the entire six-tab control reachable in compact sidebars. */
+@media(max-width:470px){
+  .topbar .topbar-right .icon-btn {width:30px;height:30px}
+  .topbar #mainSeg .seg-btn {min-width:max-content;padding:0 6px}
+  .topbar #mainSeg {overflow-x:auto;overscroll-behavior-x:contain}
+  .lg-squad form textarea {min-width:0}
+}
+#pane-goals .hg-panel {max-width:960px;margin-inline:auto}
+#pane-goals .hg-tree > button.hg-primary {justify-self:start;padding-inline:22px}
+#pane-goals .hg-panel .hg-body > button.hg-primary {justify-self:start;padding-inline:22px}
+#settingsPopover .pop-row {flex-wrap:wrap}
+#settingsPopover .pop-section {margin-top:9px}
+#settingsPopover .ls-btn {min-height:28px}
+#settingsPopover .pdot {position:relative}
+#settingsPopover .pdot::before {content:"";position:absolute;inset:-5px}
 /* 设置弹窗 & 派单弹层 */
 .floating-popover {
   flex: none;
@@ -1502,7 +1519,7 @@ body[data-theme=dark] .tt-wrap{--ink:color-mix(in srgb,var(--branch) 40%,var(--t
 
 .tt-row:is(.before,.after,.chosen)>.tt-line .tt-arm{stroke:var(--ink);stroke-width:2}
 @media(prefers-reduced-motion:no-preference){
- .tt-on .active>.tt-line[data-seen]>.tt-arm path:first-child{stroke:var(--ink);stroke-dasharray:19 5;animation:tt-trace 1.8s linear infinite}
+ body[data-power="ac"] .tt-on .active>.tt-line[data-seen]>.tt-arm path:first-child{stroke:var(--ink);stroke-dasharray:19 5;animation:tt-trace 1.8s linear infinite}
  .tt-on .returning>.active>.tt-line[data-seen]>.tt-arm path:first-child{animation-direction:reverse}
 }
 #treeInner .tt-main .tt-title{padding-inline:2px}
@@ -1569,3 +1586,12 @@ body[data-theme=dark] .tt-wrap{--ink:color-mix(in srgb,var(--branch) 40%,var(--t
 .tt-wrap.record .tt-name b{font-size:12.5px}
 .tt-route{overflow-wrap:anywhere}
 .tt-wrap .tt-name img{color:transparent}
+
+body[data-focus="blur"] *,body[data-focus="blur"] *::before,body[data-focus="blur"] *::after {animation-play-state:paused!important}
+
+.canvas-world.static{will-change:auto}
+.canvas-viewport.is-panning .canvas-world{will-change:transform}
+body:not([data-power="ac"]) :is(#pane-legion>header,.dispatch-modal-backdrop,.topbar,header){
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--paper)!important;
+}
+#treeInner .tt-wrap.record:has(>.tt-row>.tt-kids:empty){content-visibility:auto;contain-intrinsic-size:auto 58px;overflow-clip-margin:32px}

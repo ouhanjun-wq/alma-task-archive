@@ -1,0 +1,13 @@
+--- a/desktop-native/internal/herdr/sl_sck_darwin.go
++++ b/desktop-native/internal/herdr/sl_sck_darwin.go
+@@ -248,5 +248,10 @@ func slResponds(id objc.ID, sel string) bool {
+ // caller releases it); this asks for the Screen Recording permission when
+ // the app has none.
++var SlCaptureGranted func() bool
++
+ func slShareable() (objc.ID, error) {
++	if SlCaptureGranted == nil || !SlCaptureGranted() {
++		return 0, errors.New("screen_permission_required")
++	}
+ 	if err := slLoadSCK(); err != nil {
+ 		return 0, err

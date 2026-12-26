@@ -1,0 +1,43 @@
+--- a/electron/pip/pipFrameSources.ts
++++ b/electron/pip/pipFrameSources.ts
+@@ -1,2 +1,3 @@
++import { systemPreferences } from '../headless/electron-shim';
+ /**
+  * Frame sources for the PIP stack.
+@@ -70,4 +71,5 @@ function pumpOutPath(itemId: string): string {
+  */
+ export function ensureComputerPump(itemId: string, displayId?: number): void {
++    if (process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('screen') !== 'granted') return;
+     if (computerPumps.has(itemId)) return;
+     const outPath = pumpOutPath(itemId);
+@@ -76,5 +78,10 @@ export function ensureComputerPump(itemId: string, displayId?: number): void {
+         inFlight: false,
+         timer: setInterval(
++
+             async () => {
++                if (process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('screen') !== 'granted') {
++                    stopComputerPump(itemId);
++                    return;
++                }
+                 // Never queue captures — drop frames instead. The watchdog below
+                 // makes sure a wedged capture can't pin this flag forever
+@@ -107,5 +114,9 @@ export function ensureComputerPump(itemId: string, displayId?: number): void {
+                                 ...(typeof pid === 'number' ? { pid } : {}),
+                             });
+-                        } catch {
++                        } catch (err) {
++                            if (/sc_not_granted|permission denied|not authorized|user declined/i.test(String((err as any)?.code) + String(err))) {
++                                stopComputerPump(itemId);
++                                return;
++                            }
+                             // No capturable window right now (minimized, just
+                             // launched, no windows) — fall back to the display so
+@@ -133,4 +144,8 @@ export function ensureComputerPump(itemId: string, displayId?: number): void {
+                     pump.failures = 0;
+                 } catch (err) {
++                    if (/sc_not_granted|permission denied|not authorized|user declined/i.test(String((err as any)?.code) + String(err))) {
++                        stopComputerPump(itemId);
++                        return;
++                    }
+                     // A capture can fail transiently (screen locked, permission
+                     // revoked mid-session) — keep the last good frame and retry.

@@ -1,4 +1,3 @@
-diff --git a/desktop-native/internal/app/pane_chrome.go b/desktop-native/internal/app/pane_chrome.go
 --- a/desktop-native/internal/app/pane_chrome.go
 +++ b/desktop-native/internal/app/pane_chrome.go
 @@ -29,4 +29,5 @@ type paneChromeState struct {

@@ -1,0 +1,14 @@
+--- a/desktop-native/internal/app/bp_iab.go
++++ b/desktop-native/internal/app/bp_iab.go
+@@ -36,4 +36,11 @@ func (a *App) bpParked() []*bpTab {
+ 	var out []*bpTab
+ 	for key, w := range a.bpS().ws {
++		for _, tab := range w.tabs {
++			full := tab.id == w.agent || key == cur && tab.id == w.active
++			if tab.view != nil && tab.unthrottled != full {
++				tab.unthrottled = full
++				tab.view.SetBackgroundThrottling(!full)
++			}
++		}
+ 		if key == cur || w.agent == "" {
+ 			continue

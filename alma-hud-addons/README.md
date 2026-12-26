@@ -1,25 +1,52 @@
-# Alma HUD Addons
+# Alma Studio · F521 Part B 与 HUD 工作台
 
-F521 Inline · 1.0.1 · 2026-12-26 · macOS arm64 · 私有源码增量
+**1.1.0 · Apple Silicon Mac · 本地源码安装**
 
-在 [yetone/alma](https://github.com/yetone/alma) 的原生聊天、插件与 Lead 上增加书页阅读、当前会话计量、工作台和任务协作。此仓库不带聊天数据、原仓历史、可执行文件、账户配置或图标。构建过程只生成独立副本。
+基于 [yetone/alma 0.4.3045](https://github.com/yetone/alma/tree/35083d67fe34d9ebcef2f5e641c583896340c670)，包含 F521 Inline Part B、Alma HUD Trinity 工作台 3.4.0-rc.2、会话簿和迷你阅读窗。安装器从公开提交重建完整宿主，不需要预装 Alma、Agent HUD 或作者的任何文件。
 
-| 入口 | 内容 |
-|---|---|
-| [来源与上游差异](docs/upstream.md) | 作者、基线、逐文件比对、主线重叠、依赖和许可 |
-| [重建、安装与回退](docs/install.md) | 独立重建、HUD 本地资源组装、验证及回退 |
-| [校验映射](manifest.json) | 基线及主线提交、输入与输出散列、外部资源版本 |
-| [文件校验](SHA256SUMS) | 本版本逐文件 SHA-256，清单自身除外 |
+## 快速安装
 
-## 功能
+建议 macOS 14 以上、Apple Silicon，预留 15 GB 空间。先安装 Apple Command Line Tools，已安装则跳过。
 
-- **书页**。保留经典和阅读模式。默认 Charter、Menlo 与系统中文回退，可自选字体。聊天列宽到 520 时正文 16，宽列 17。324 像素紧凑样例左右各 20，输入区保留两行。包含焦点、引用、中文组合、历史侧栏与来源浮窗修正。
-- **当前聊天用量**。输入工具栏右端常驻累计和 tok/s，过滤旧 token-counter 重复项，取消上方独立计量行，详情展示双趋势、分模型用量、费用及上下文快照。已确认值优先取宿主账本，叠加本回合尚未结算的输出，结算后替换暂估。通道均速独立标注，暂估标 ≈ 和虚线。用量、上下文、账户额度分开显示。多工具回合仍受宿主最后一步用量口径限制，不能外推供应商账单。
-- **工作台**。保留原生 exchange 与 Lead 底栏，思维流、时间树、双向定位、历史分页、目标工作簿、改口、军团、会话入口及本地阅读器适配。没有恢复已撤下的自绘飞信。
-- **宿主**。Node 与 Go 分别包含已提交用户输入的范围检查、隔离、去重、Lead 复用和预算保护。当前实装链以原生客户端配 Node 22 为准。Go 是另一个验证过编译的目标。
+```sh
+xcode-select --install
+```
 
-## 版本关系
+有 Homebrew 时可以用下面的命令准备工具。Bun 也可通过其官方安装方式取得。需要 Node 22 和 Go 1.27.3 以上兼容版。pnpm 必须能根据项目声明切换到 10.14.0。
 
-以 Alma 0.4.3045 的干净提交为起点直接重建。工作台插件版本 3.4.0-rc.2，包含 F521 计量及结算修正和原生工具栏布局更新。不要叠加阶段差量包。这里的 65 个仓库源码路径和 28 个插件文件按最终部署与构建输入统计，和早期分阶段打包的路径集合不同。
+```sh
+brew install node@22 go pnpm
+brew install oven-sh/bun/bun
+export PATH="$(brew --prefix node@22)/bin:$PATH"
+git clone --single-branch --branch project/alma-hud-addons https://github.com/ouhanjun-wq/alma-task-archive.git alma-studio-src
+cd alma-studio-src/alma-hud-addons
+shasum -a 256 -c SHA256SUMS
+/usr/bin/python3 -IB tools/setup.py install
+```
 
-本版本没有把最新上游合并进运行基线。原仓有独立演进，套用前先看 [主线差异](docs/upstream.md)。新建仓库仅存源码增量，后续发布仍需分别确认依赖与素材的分发权。
+如果已经下载 ZIP，解压后在其中的 **alma-hud-addons** 目录执行最后两行即可。校验失败时请停止。安装器生成独立目录，遇到已有安装会停止。不会自动打开窗口或配置模型。
+
+## 首次打开
+
+先确认本机 23001 端口空闲。不要与另一份 Alma 同时启动。
+
+```sh
+open "$HOME/Applications/AlmaStudio/Alma Studio.app"
+```
+
+在原生工具栏打开 HUD 工作台，通过「会话」查看本地会话簿。新配置没有历史记录。在自己的工作区建立普通会话后刷新即可。通过工作台阅读器按钮切换独立迷你窗。无需为了查看 HUD 授予录屏权限。使用模型之前，请自行配置服务商并确认费用。
+
+## 自检与回退
+
+在本页所在的源码目录运行。回退前请保存工作并正常退出这份 Alma Studio。
+
+```sh
+/usr/bin/python3 -IB tools/setup.py check
+bash tests/release.sh
+# 确认要移出安装目录时才执行下一行
+/usr/bin/python3 -IB tools/setup.py rollback
+```
+
+[环境、安装、权限与恢复](docs/install.md) · [版本差异、来源和许可](docs/upstream.md) · [重建清单](manifest.json) · [校验值](SHA256SUMS)
+
+本版本采用本地编译与临时签名。桌面包没有开发者公证。独立阅读器是公开替代实现，与私人版的样式、跨应用索引和批注协作能力有差异。实际测试范围见安装说明。

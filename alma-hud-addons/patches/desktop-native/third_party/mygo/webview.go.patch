@@ -1,0 +1,16 @@
+--- a/desktop-native/third_party/mygo/webview.go
++++ b/desktop-native/third_party/mygo/webview.go
+@@ -344,2 +344,13 @@ func NewDetachedWebViewForTest() *WebView {
+ 	return &WebView{w: w}
+ }
++
++// SetBackgroundThrottling changes supported native views in place.
++func (v *WebView) SetBackgroundThrottling(on bool) {
++	onMain(func() {
++		if n, ok := v.w.native.(*webViewNative); ok {
++			if w, ok := n.web.(interface{ SetBackgroundThrottling(bool) }); ok {
++				w.SetBackgroundThrottling(on)
++			}
++		}
++	})
++}

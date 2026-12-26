@@ -1,0 +1,62 @@
+--- a/electron/plugins/statusBarManager.ts
++++ b/electron/plugins/statusBarManager.ts
+@@ -103,6 +103,8 @@ class StatusBarManager {
+             },
+             set text(value: string) {
++                const threadId = currentHookThread();
++                if (value === state.text && threadId === state.threadId) return;
+                 state.text = value;
+-                state.threadId = currentHookThread();
++                state.threadId = threadId;
+                 statusBarManager.broadcastUpdate();
+             },
+@@ -112,4 +114,5 @@ class StatusBarManager {
+             set icon(value: string | undefined) {
+                 if (value) requireSVG('a status bar item', value);
++                if (state.icon === value) return;
+                 state.icon = value;
+                 statusBarManager.broadcastUpdate();
+@@ -119,4 +122,5 @@ class StatusBarManager {
+             },
+             set tooltip(value: string | undefined) {
++                if (state.tooltip === value) return;
+                 state.tooltip = value;
+                 statusBarManager.broadcastUpdate();
+@@ -126,12 +130,15 @@ class StatusBarManager {
+             },
+             set command(value: string | undefined) {
++                if (state.command === value) return;
+                 state.command = value;
+                 statusBarManager.broadcastUpdate();
+             },
+             show: () => {
++                if (state.visible === true) return;
+                 state.visible = true;
+                 this.broadcastUpdate();
+             },
+             hide: () => {
++                if (state.visible === false) return;
+                 state.visible = false;
+                 this.broadcastUpdate();
+@@ -173,4 +180,5 @@ class StatusBarManager {
+ 
+         const update = (change: Partial<StatusBarItemState>) => {
++            if ((Object.keys(change) as (keyof StatusBarItemState)[]).every(k => state[k] === change[k])) return;
+             Object.assign(state, change);
+             if (this.items.get(id) === state) this.broadcastUpdate();
+@@ -248,5 +256,15 @@ class StatusBarManager {
+      * Broadcast status bar update to all windows
+      */
++    private queued = false;
+     broadcastUpdate(): void {
++        if (this.queued) return;
++        this.queued = true;
++        queueMicrotask(() => {
++            this.queued = false;
++            this.flushUpdate();
++        });
++    }
++
++    private flushUpdate(): void {
+         const items = this.getVisibleItems();
+         const windows = BrowserWindow.getAllWindows();

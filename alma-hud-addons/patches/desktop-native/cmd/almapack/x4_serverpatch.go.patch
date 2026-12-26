@@ -1,0 +1,9 @@
+--- a/desktop-native/cmd/almapack/x4_serverpatch.go
++++ b/desktop-native/cmd/almapack/x4_serverpatch.go
+@@ -73,5 +73,5 @@ func (p *packer) x4PatchedServer() (bool, error) {
+ 		// server as it is and only prove the bundle carries each one.
+ 		mjs := filepath.Join(p.repo, "bin", "server.mjs")
+-		if !p.serverBuilt(mjs) || p.rebuildServer {
++		if !p.serverBuilt(mjs) || p.rebuildServer || electronNewer(p.repo, mjs) {
+ 			logf("pnpm build:server in %s", p.repo)
+ 			if err := command(p.repo, nil, "pnpm", "build:server"); err != nil {

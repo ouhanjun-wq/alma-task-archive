@@ -339,7 +339,7 @@
     if(!thread || !state.data?.tasks?.some(t=>t.id===taskId && t.sources?.includes('alma:'+thread)))return;
     if(autoOpened || !state.hudchatLoaded || !taskId || state.view!=='hudchat' || !frame)return;
     autoOpened=true;
-    frame.contentWindow?.postMessage({type:'hud-open-group',taskId,automatic:true},'*');
+    frame.contentWindow?.postMessage({type:'hud-open-group',taskId,automatic:true,hostSource:'alma:'+thread},'*');
   }
   let scopeTimer=0, statsTimer=0, lastStats=0;
   function refreshScope(){
@@ -472,6 +472,7 @@
     const rows=m?.models||[];
     const seconds=Math.max(0,Math.round(((points.at(-1)?.at||0)-(points[0]?.at||0))/1000));
     for(const el of document.querySelectorAll('[data-trend-panel]')){
+      if(el.closest('[hidden]'))continue;
       el.querySelector('.meter-range').textContent=seconds?'近 '+seconds+' 秒':'等待采样';
       drawTrend(el.querySelector('.speed-line'),points,'rate');
       drawTrend(el.querySelector('.total-line'),points,'total');
@@ -524,18 +525,22 @@
   }
 
   let meter=null, meterSeq=-1, staleTimer, gaugeExpiry;
+  let pendingPaint=0,liveNodes=[];
+  function scheduleMeter(){
+    if(!pendingPaint)pendingPaint=requestAnimationFrame(()=>{pendingPaint=0;paintMeter()});
+  }
   function acceptMeter(value, snapshot=false){
     if(!value){
-      meter=null;clearTimeout(staleTimer);paintMeter();return;
+      meter=null;clearTimeout(staleTimer);scheduleMeter();return;
     }
     if(!Number.isSafeInteger(value.seq)||!value.threadId||value.seq<meterSeq||((!snapshot||!meter)&&value.seq===meterSeq))return;
     meter=value;meterSeq=value.seq;
     clearTimeout(gaugeExpiry);
-    if(value.windowUsage)gaugeExpiry=setTimeout(paintMeter,Math.max(1,value.windowUsage.measuredAt+60010-Date.now()));
+    if(value.windowUsage)gaugeExpiry=setTimeout(scheduleMeter,Math.max(1,value.windowUsage.measuredAt+60010-Date.now()));
     clearTimeout(staleTimer);
     if(value.state==='streaming'||value.models?.some(x=>x.rate!=null))
-      staleTimer=setTimeout(()=>paintMeter(),value.basis==='工作台实测'?6700:2600);
-    paintMeter();
+      staleTimer=setTimeout(()=>scheduleMeter(),value.basis==='工作台实测'?6700:2600);
+    scheduleMeter();
   }
   function paintMeter(){
     const pill=document.getElementById('topRatePill');
@@ -586,7 +591,7 @@
         el.title=here?full:el.dataset.originalTitle;
       }
     }
-    for(const el of document.querySelectorAll('[data-live-node]')){
+    for(const el of liveNodes){
       const here=el.dataset.liveNode===liveId;
       const next=here?(el.classList.contains('node-tok')?amount+' tok':el.classList.contains('node-spd')?
         summarySpeed:full):el.dataset.fallbackText;
@@ -594,7 +599,7 @@
     }
     const badge=document.querySelector('.stats-live-badge');
     if(badge)badge.textContent=m?full:'当前聊天未连接';
-    renderTrends(m,stale);
+    if(document.getElementById('liveMonitor')?.hidden===false||state.view==='stats')renderTrends(m,stale);
   }
 
   function onMessage(msg) {
@@ -774,7 +779,7 @@
             <div style="font-size:11.5px;color:var(--mute)">已启用去重 Alma 实时共享上下文与静默群聊同步</div>
             <button type="button" class="work-btn" id="hudchatRetryBtn">在独立大窗打开</button>
           </div>
-          <iframe class="hudchat-frame" id="hudchatFrame" title="HUD 会话（瘦身植入版）" hidden></iframe>
+          <iframe class="hudchat-frame" id="hudchatFrame" title="本地会话簿" hidden></iframe>
         </section>
 
         <section class="view-pane" id="pane-flow">
@@ -1010,11 +1015,13 @@
 
   function setView(v, returning = false) {
     if (!views.includes(v)) return;
+    if(v===state.view && !returning && v==='hudchat' && state.hudchatLoaded){openCurrentGroup();return;}
     if (v !== state.view) { pauseReplay();state.deferredPan=false;stopPan(); }
     navigationEpoch++;
     state.view = v;timePower();
     if(v==='legion' && (!returning || !lgLoaded))loadLegion();
     document.body.dataset.view = v;
+    syncChatVisibility();
     renderTopbar();
     mountGoals();
     if (v === 'hudchat') {
@@ -1029,7 +1036,15 @@
     }
   }
 
+  function syncChatVisibility() {
+    const pane=document.getElementById('pane-hudchat');
+    const active=state.view==='hudchat';
+    if(pane) pane.inert=!active;
+    const frame=document.getElementById('hudchatFrame');
+    if(state.hudchatLoaded)frame?.contentWindow?.postMessage({type:'hud-visible',active},'*');
+  }
   function ensureHudChatIframe() {
+    if(state.view!=='hudchat')return;
     const frame = document.getElementById('hudchatFrame');
     const fb = document.getElementById('hudchatFallback');
     if (!frame || !state.baseOrigin || !state.token) return;
@@ -1040,7 +1055,7 @@
     frame.src = src;
     frame.onload = () => {
       state.hudchatLoaded = true;
-      frame.hidden = false;openCurrentGroup();
+      frame.hidden = false;syncChatVisibility();openCurrentGroup();
       if (fb) fb.hidden = true;
       frame.contentWindow?.postMessage({ type: 'hud-prefs',onAC:state.powerAC, palette: state.palette, theme: state.theme, motion: state.motion }, '*');
     };
@@ -1232,7 +1247,8 @@
     renderFlowSubbar(g);renderNow(g);
     if(state.flowLayout==='vertical')renderVerticalFlow(g);
     else renderCanvasFlow(g);
-    paintMeter();
+    liveNodes=document.querySelectorAll('[data-live-node]');
+    scheduleMeter();
   }
 
   function renderVerticalFlow(g) {
@@ -1304,9 +1320,11 @@
         card.classList.toggle('is-selected', will);
         const hint = card.querySelector('.vnode-expand-hint');
         if (hint) hint.textContent = will ? '收起 ▴' : '展开 ▾';
-        requestAnimationFrame(draw);
-        setTimeout(draw, 150);
-        setTimeout(draw, 260);
+        const section=card.querySelector('.vnode-expand');
+        requestAnimationFrame(()=>{
+          if(!section||!section.getAnimations?.().length)draw();
+          else Promise.allSettled(section.getAnimations().map(a=>a.finished)).then(draw);
+        });
       });
     });
     content.querySelectorAll('[data-open-chat]').forEach((btn) => {
@@ -1389,11 +1407,6 @@
 
     const w = Math.ceil(sr.width);
     const h = Math.ceil(stage.scrollHeight);
-    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    svg.setAttribute('width', String(w));
-    svg.setAttribute('height', String(h));
-    svg.innerHTML = '';
-
     const g = currentGraph();
     const nodeById = new Map(g.nodes.map((n) => [n.id, n]));
     const rects = new Map();
@@ -1407,6 +1420,8 @@
       });
     });
 
+    const key=JSON.stringify([w,h,[...rects],g.edges,g.nodes.map(n=>[n.id,n.status,nodeColor(n)]),isDark(),effectivePower()]);
+    if(svg.__last===key && svg.childNodes.length)return;
     const boxes=[...rects.values()];
     const defs = svgEl('defs');
     const rootG = svgEl('g');
@@ -1462,8 +1477,12 @@
       rootG.appendChild(grp);
       idx++;
     }
-    svg.appendChild(defs);
-    svg.appendChild(rootG);
+    svg.setAttribute('viewBox',[0,0,w,h].join(' '));
+    svg.setAttribute('width',String(w));
+    svg.setAttribute('height',String(h));
+    svg.replaceChildren(defs,rootG);
+    svg.__last=key;
+    if(document.body.dataset.focus==='blur')svg.pauseAnimations?.();
   }
 
   // Keep the reading view's coordinates untouched. Each connected component
@@ -1719,8 +1738,10 @@
     state.scale=1;state.tx=vp.clientWidth/2-p.x-p.w/2;
     state.ty=vp.clientHeight/2-p.y-p.h/2;applyCanvasTransform(true);
   }
-  function zoomCanvas(factor,x=cv.clientWidth/2,y=cv.clientHeight/2){
+  function zoomCanvas(factor,x=cv.clientWidth/2,y=cv.clientHeight/2,remember=true){
     const scale=Math.min(2,Math.max(Math.min(.28,state.scale),state.scale*factor));
+    if(scale===state.scale)return;
+    if(remember)saveCanvas();
     const ratio=scale/state.scale;
     state.tx=x-(x-state.tx)*ratio;state.ty=y-(y-state.ty)*ratio;
     state.manualCanvas=true;state.scale=scale;applyCanvasTransform();
@@ -1754,7 +1775,8 @@
         <button type="button" class="insp-cta secondary" id="inspJumpTree">在时间树中定位 →</button>
       </div>
     `;
-    paintMeter();
+    liveNodes=document.querySelectorAll('[data-live-node]');
+    scheduleMeter();
     insp.scrollTop=readTop;
     if(focusId)document.getElementById(focusId)?.focus({preventScroll:true});
     insp.querySelector('#inspCloseBtn')?.addEventListener('click', closeInspector);
@@ -2546,12 +2568,23 @@
   const timeAnimations=new Map();
   let timeWatch,timePending=false;
   function timePower(){
-    const active=state.view==='tree'&&!document.hidden&&effectivePower()==='ac';
+    const active=state.view==='tree'&&document.body.dataset.focus==='focus'&&!document.hidden&&effectivePower()==='ac';
     document.getElementById('treeInner')?.classList.toggle('tt-on',active);
     if(!active)for(const a of [...timeAnimations.values()])a.finish();
     return active;
   }
-  document.addEventListener('visibilitychange',timePower);
+  function focusChanged(e){
+    const active=!document.hidden && e?.type!=='blur' && (e?.type==='focus'||document.hasFocus());
+    document.body.dataset.focus=active?'focus':'blur';
+    timePower();
+    for(const svg of document.querySelectorAll('#vflowEdgeLayer, #canvasWorld svg')){
+      if(active)svg.unpauseAnimations?.();else svg.pauseAnimations?.();
+    }
+  }
+  window.addEventListener('focus',focusChanged);
+  window.addEventListener('blur',focusChanged);
+  document.addEventListener('visibilitychange',focusChanged);
+  focusChanged();
   function timeTransition(el,open){
     const old=timeAnimations.get(el);
     if(old){old.reverse();return}
@@ -3331,6 +3364,9 @@
     const r = state.routing;
     const badge = (s) => s === 'background' ? 'st-done">后台就绪' : s === 'foreground' ? 'st-waiting">前台占用中' : 'st-blocked">' + esc(s || '待检测');
 
+    const previousFocus=pop.contains(document.activeElement)?document.activeElement:null;
+    const focusKey=previousFocus?.getAttributeNames().find(k=>['data-pth','data-ppal','data-pmo'].includes(k));
+    const savedTop=pop.scrollTop;
     pop.innerHTML = `
       <div class="pop-row">
         <div><div class="pop-title">工作台设置与通道状态</div><div class="pop-sub">Alma × HUD v3.2 · 纸墨统一风格</div></div>
@@ -3362,6 +3398,9 @@
         <div class="status-row"><span>Computer Use 权限</span><span class="status-badge ${ds?.cuReady ? 'st-done">已就绪' : 'st-blocked">' + esc(ds?.cuMessage || '待授权')}</span></div>
       </div>
     `;
+    pop.scrollTop=savedTop;
+    if(focusKey)pop.querySelector('['+focusKey+'="'+previousFocus.getAttribute(focusKey)+'"]')?.focus({preventScroll:true});
+    else if(previousFocus?.id==='popClose')pop.querySelector('#popClose')?.focus({preventScroll:true});
     pop.querySelector('#popClose')?.addEventListener('click', () => { state.settingsOpen = false; pop.hidden = true; });
     pop.querySelectorAll('[data-ppal]').forEach((b) => b.addEventListener('click', () => {
       state.palette = b.dataset.ppal; safeSet('hud_v3_palette', state.palette); applyPrefs();
@@ -3429,13 +3468,16 @@
   });
 
   // Canvas pan / zoom
+  let lastZoomWheel=-Infinity;
   const cv = document.getElementById('canvasViewport');
   cv?.addEventListener('wheel', (e) => {
     e.preventDefault();
     if (e.ctrlKey || e.metaKey) {
       const rect = cv.getBoundingClientRect();
       const ox = e.clientX - rect.left, oy = e.clientY - rect.top;
-      zoomCanvas(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.008),ox,oy);return;
+      const now=performance.now();
+      zoomCanvas(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.008),ox,oy,now-lastZoomWheel>220);
+      lastZoomWheel=now;return;
     } else {
       state.manualCanvas=true;
       state.tx -= e.deltaX; state.ty -= e.deltaY;
@@ -3538,14 +3580,22 @@
 
   document.addEventListener('click', (e) => {
     const pop = document.getElementById('settingsPopover');
-    if (state.settingsOpen && pop && !pop.contains(e.target) && !e.target.closest('#settingsBtn')) {
+    if (state.settingsOpen && pop && !e.composedPath().includes(pop) && !e.target.closest('#settingsBtn')) {
       state.settingsOpen = false; pop.hidden = true;
     }
   });
 
+  let resizeFrame=0,lastNarrow;
   window.addEventListener('resize', () => {
-    updateSegThumb();paintMeter();
-    if(state.view==='flow')renderFlow();
+    if(resizeFrame)return;
+    resizeFrame=requestAnimationFrame(()=>{
+      resizeFrame=0;updateSegThumb();scheduleMeter();
+      if(state.view!=='flow')return;
+      const narrow=(document.getElementById('vflowStage')?.clientWidth||innerWidth)<=640;
+      if(state.flowLayout==='vertical'&&narrow===lastNarrow)renderVerticalEdges();
+      else renderFlow();
+      lastNarrow=narrow;
+    });
   });
 
   sysDarkMQ?.addEventListener?.('change', ()=>{applyPrefs();paintActive()});
@@ -3561,6 +3611,7 @@
   window.__HUD_DEBUG__ = { setView, getState: () => ({ view: state.view, power: effectivePower(), statsAgent: state.statsAgent, hasStats: Boolean(state.statsData), graphNodes: currentGraph().nodes.length }) };
 
   applyPrefs();
+  syncChatVisibility();
   renderAll();
   if (transport.isPanel) window.alma.onMessage(onMessage);
   transport.send({ type: 'ready' });

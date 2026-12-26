@@ -1,4 +1,3 @@
-diff --git a/desktop-native/internal/app/settings_ui_apply.go b/desktop-native/internal/app/settings_ui_apply.go
 --- a/desktop-native/internal/app/settings_ui_apply.go
 +++ b/desktop-native/internal/app/settings_ui_apply.go
 @@ -41,4 +41,7 @@ func (a *App) uiCodeFont() string {

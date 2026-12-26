@@ -1,0 +1,27 @@
+--- a/desktop-native/internal/app/p3_animclock.go
++++ b/desktop-native/internal/app/p3_animclock.go
+@@ -2,4 +2,6 @@ package app
+ 
+ import (
++	"github.com/egoist/mygo"
++	"sync/atomic"
+ 	"time"
+ 
+@@ -56,2 +58,17 @@ func p3ClockSpinner(c *ui.Context) ui.Element {
+ 	return mrBrailleSpinner(c) // mr_spinner.go: WorkingIndicator's braille frames
+ }
++
++// Check once per minute across all clocks, not on every animation frame.
++var p3NextPower atomic.Int64
++var p3OnBattery atomic.Bool
++
++func p3Battery() bool {
++	if !mygo.App.IsReady() {
++		return false
++	}
++	now := time.Now().Unix()
++	if old := p3NextPower.Load(); old <= now && p3NextPower.CompareAndSwap(old, now+60) {
++		p3OnBattery.Store(mygo.Power.IsOnBattery())
++	}
++	return p3OnBattery.Load()
++}

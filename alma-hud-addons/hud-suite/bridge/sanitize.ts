@@ -148,7 +148,7 @@ const DEFAULT_AVATAR_FILES = [
   'sonnet56.png',
 ];
 
-const EXCLUDED_COORD_RE = /豆特|奶蛙|协调员|dot[-_\s]?coordinator|\bcoordinator\b/i;
+const EXCLUDED_COORD_RE = /协调员|dot[-_\s]?coordinator|\bcoordinator\b/i;
 
 export function isExcludedCoordinator(rawModel: unknown, rawSource: unknown = ''): boolean {
   const m = String(rawModel || '').trim();
@@ -224,7 +224,7 @@ export function resolveModelIdentity(rawModel: string, rawSource = '', customApp
   const lower = m.toLowerCase();
 
   if(lower.includes('orchestrator')) return {key:'antigravity',host:'antigravity',displayName:'Gemini Orchestrator (Neon)',shortName:'Neon 编排',avatarKey:'antigravity.png',monoIcon:false,lightColor:'#305DC8',darkColor:'#93B2FF'};
-  if(/豆特|奶蛙|dot-coordinator/.test(lower))return {key:'alma',host:'alma',displayName:'豆特（协调员）',shortName:'豆特',avatarKey:'dot-coordinator.png',monoIcon:false,lightColor:'#A56C18',darkColor:'#FFD277'};
+  if(/dot-coordinator/.test(lower))return {key:'alma',host:'alma',displayName:'协调员',shortName:'协调员',avatarKey:'dot-coordinator.png',monoIcon:false,lightColor:'#A56C18',darkColor:'#FFD277'};
   if (lower.includes('deepseek') || lower.includes('dsh') || s === 'deepseek') {
     const custom = customApps[lower] || customApps['deepseek v4.1 flash'];
     const name = lower.includes('flash') ? 'DeepSeek V4.1 Flash' : (m || 'DeepSeek');

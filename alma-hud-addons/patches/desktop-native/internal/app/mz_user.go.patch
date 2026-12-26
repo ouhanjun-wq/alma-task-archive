@@ -1,4 +1,3 @@
-diff --git a/desktop-native/internal/app/mz_user.go b/desktop-native/internal/app/mz_user.go
 --- a/desktop-native/internal/app/mz_user.go
 +++ b/desktop-native/internal/app/mz_user.go
 @@ -403,5 +403,10 @@ func (a *App) mzUserOptions(p *theme.Palette) *markdown.Options {

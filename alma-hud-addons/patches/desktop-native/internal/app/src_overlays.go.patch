@@ -1,4 +1,3 @@
-diff --git a/desktop-native/internal/app/src_overlays.go b/desktop-native/internal/app/src_overlays.go
 --- a/desktop-native/internal/app/src_overlays.go
 +++ b/desktop-native/internal/app/src_overlays.go
 @@ -13,8 +13,19 @@ import (

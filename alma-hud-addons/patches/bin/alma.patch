@@ -1,0 +1,42 @@
+--- a/bin/alma
++++ b/bin/alma
+@@ -14970,5 +14970,5 @@ Options:
+ DISCOVERY
+   alma cu status                      Helper bundle + daemon status
+-  alma cu doctor                      Ping daemon + report permissions
++  alma cu doctor                      Report passive screen and Accessibility permissions [--json]
+   alma cu grant                       Trigger AX permission dialog
+   alma cu list_apps [--days=14]       Running + recently-used apps (w/ freq)
+@@ -15024,14 +15024,16 @@ stale across turns, so the screenshot is your visual anchor.
+                 process.exit(1);
+             }
+-            const ping = await api('GET', '/api/computer-use/ping');
+-            const perms = await api('GET', '/api/computer-use/permissions');
+-            console.log(`helper:              ${status.helper_path}`);
+-            console.log(`daemon:              v${ping.version} (uptime ${ping.uptime_s}s)`);
+-            console.log(`accessibility:       ${perms.accessibility ? 'granted' : 'NOT granted'}`);
+-            console.log(`screen recording:    ${perms.screen_recording ? 'granted' : 'NOT granted'}`);
+-            if (!perms.accessibility) {
+-                console.log('\nRun `alma cu grant`, then grant "Alma Computer Use" in');
+-                console.log('System Settings → Privacy & Security → Accessibility.');
++            const perms = status.passive_permissions || status.ax_only
++                ? await api('GET', '/api/computer-use/permissions')
++                : { accessibility: null, screen_recording: null };
++            if (asJson) {
++                console.log(JSON.stringify({ ...perms, passive_permissions: status.passive_permissions === true }));
++                return;
+             }
++            const label = value => value === true ? 'granted' : value === false ? 'NOT granted' : 'unknown';
++            console.log(`helper:              ${status.helper_path}`);
++            console.log(`accessibility:       ${label(perms.accessibility)}`);
++            console.log(`screen recording:    ${label(perms.screen_recording)}`);
++            if (!status.passive_permissions) console.log('Legacy backend. Restart with the verified native backend before screen tasks.');
+             return;
+         }
+@@ -15118,5 +15120,5 @@ stale across turns, so the screenshot is your visual anchor.
+             if (d) body.depth = parseInt(d, 10);
+             if (hasFlag('all')) body.interactive_only = false;
+-            if (hasFlag('no-shot')) body.include_screenshot = false;
++            if (hasFlag('no-shot')) { body.include_screenshot = false; body.auto_launch = false; }
+             const sp = flag('shot-out');
+             if (sp) body.screenshot_path = sp;

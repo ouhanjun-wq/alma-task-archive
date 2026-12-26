@@ -1,0 +1,44 @@
+--- a/server-go/internal/server/g201_screenlive.go
++++ b/server-go/internal/server/g201_screenlive.go
+@@ -21,4 +21,5 @@ import (
+ 	"github.com/yetone/alma/server-go/internal/iabhost"
+ 	"github.com/yetone/alma/server-go/internal/jsonx"
++	"github.com/yetone/alma/server-go/internal/mobilerelay"
+ 	"github.com/yetone/alma/server-go/internal/router"
+ 	"github.com/yetone/alma/server-go/internal/screenlive"
+@@ -164,4 +165,7 @@ func (s *Server) goCU() *recorder.CUDaemon {
+ // shim: the native app's say, granted until it has said.
+ func (s *Server) screenGranted() bool {
++	if runtime.GOOS == "darwin" {
++		return s.NativePower != nil && s.NativePower.ScreenReady()
++	}
+ 	if s.NativePower == nil {
+ 		return true
+@@ -243,8 +247,27 @@ func (s *Server) screenLiveSocket(w http.ResponseWriter, r *http.Request) bool {
+ 	}
+ 	phone := isPhoneRequest(r.Header)
++	if runtime.GOOS == "darwin" {
++		id := r.Header.Get("X-Alma-Device")
++		if !mobilerelay.FromPhone(r, "") || !deviceIDRe.MatchString(id) || len(r.Header.Values("X-Alma-Device")) != 1 {
++			http.Error(w, "phone_auth_required", http.StatusForbidden)
++			return true
++		}
++		if !s.revoked(r.Context(), r.Header) {
++			db := s.DB()
++			var found int
++			if db == nil || db.QueryRowContext(r.Context(), "SELECT 1 FROM mobile_push_devices WHERE device_id = ? AND NOT EXISTS (SELECT 1 FROM mobile_revoked_devices WHERE key = ?) LIMIT 1", id, "device:"+id).Scan(&found) != nil {
++				http.Error(w, "phone_auth_required", http.StatusForbidden)
++				return true
++			}
++		}
++		phone = true
++	}
+ 	if phone && s.Bridge != nil {
+ 		s.Bridge.PhoneSeen()
+ 	}
+ 	opts := screenlive.ParseQuery(q)
++	if runtime.GOOS == "darwin" {
++		opts.ScreenReady = s.screenGranted
++	}
+ 	opts.RelockWhenPhoneLeaves = s.relockWhenPhoneLeaves
+ 	iab := s.Iab

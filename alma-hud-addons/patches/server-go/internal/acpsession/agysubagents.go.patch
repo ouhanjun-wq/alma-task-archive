@@ -1,0 +1,36 @@
+--- a/server-go/internal/acpsession/agysubagents.go
++++ b/server-go/internal/acpsession/agysubagents.go
+@@ -261,5 +261,6 @@ func (a *agySubagents) EndTurn(ok bool) {
+ 
+ func (a *agySubagents) poll(stop chan struct{}) {
+-	tick := time.NewTicker(agyPollEvery)
++	delay := agyPollEvery
++	tick := time.NewTimer(delay)
+ 	defer tick.Stop()
+ 	for {
+@@ -274,4 +275,8 @@ func (a *agySubagents) poll(stop chan struct{}) {
+ 			return
+ 		}
++		growth := int64(0)
++		for _, task := range a.tasks {
++			growth -= task.size
++		}
+ 		if !a.scan() {
+ 			a.stop = nil
+@@ -279,4 +284,16 @@ func (a *agySubagents) poll(stop chan struct{}) {
+ 			return
+ 		}
++		for _, task := range a.tasks {
++			growth += task.size
++		}
++		switch {
++		case growth > 0:
++			delay = agyPollEvery
++		case delay == agyPollEvery:
++			delay = 1500 * time.Millisecond
++		default:
++			delay = 3 * time.Second
++		}
++		tick.Reset(delay)
+ 		a.mu.Unlock()
+ 	}

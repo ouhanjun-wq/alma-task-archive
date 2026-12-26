@@ -14,7 +14,9 @@ func (a *App) hudToggleEdge() {
 		if st.edgeShown {
 			st.edgeWin.Hide()
 			st.edgeShown = false
+			a.hudIdle(st, true, true)
 		} else {
+			a.hudIdle(st, true, false)
 			st.edgeWin.ShowInactive()
 			st.edgeShown = true
 		}

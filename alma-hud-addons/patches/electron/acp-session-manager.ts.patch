@@ -1,0 +1,50 @@
+--- a/electron/acp-session-manager.ts
++++ b/electron/acp-session-manager.ts
+@@ -295,7 +295,7 @@ export function redactAcpToolOutput(output: unknown, redact: (text: string) => s
+  * Alma quit (Discord: jplay0647 — 33 sets, 6.8 GB overnight).
+  */
+-export const ACP_IDLE_TTL_MS = 10 * 60_000;
++export const ACP_IDLE_TTL_MS = 3 * 60_000;
+ /** At most this many idle agents are kept warm; older idle ones go first. */
+-export const ACP_MAX_IDLE_SESSIONS = 4;
++export const ACP_MAX_IDLE_SESSIONS = 2;
+ /**
+  * The cap never takes an agent that went idle this recently: a session that was
+@@ -609,10 +609,10 @@ class ACPSessionManager {
+                         if (typeof parentToolUseId === 'string' && parentToolUseId && toolCallId) {
+                             if (this.acpToolParents.size > 5000) {
+-                                this.acpToolParents.clear();
++                                trimOldest(this.acpToolParents);
+                             }
+                             this.acpToolParents.set(toolCallId, parentToolUseId);
+                             if (typeof params?.sessionId === 'string' && params.sessionId) {
+                                 if (this.acpTaskSessions.size > 5000) {
+-                                    this.acpTaskSessions.clear();
++                                    trimOldest(this.acpTaskSessions);
+                                 }
+                                 this.acpTaskSessions.set(parentToolUseId, params.sessionId);
+@@ -624,5 +624,5 @@ class ACPSessionManager {
+                         if ((toolResp?.isAsync === true || toolResp?.status === 'async_launched') && toolCallId) {
+                             if (this.acpAsyncLaunches.size > 5000) {
+-                                this.acpAsyncLaunches.clear();
++                                trimOldest(this.acpAsyncLaunches);
+                             }
+                             this.acpAsyncLaunches.add(toolCallId);
+@@ -654,5 +654,5 @@ class ACPSessionManager {
+                             folded = agyFolder.fold(params.sessionId, params.update as unknown as Record<string, unknown>);
+                             if (folded.parent) {
+-                                if (this.acpToolParents.size > 5000) this.acpToolParents.clear();
++                                if (this.acpToolParents.size > 5000) trimOldest(this.acpToolParents);
+                                 this.acpToolParents.set(folded.parent[0], folded.parent[1]);
+                             }
+@@ -1784,2 +1784,10 @@ class ACPSessionManager {
+ // Export singleton instance
+ export const acpSessionManager = new ACPSessionManager();
++
++function trimOldest(items: Map<string, string> | Set<string>) {
++    let count = 0;
++    for (const key of items.keys()) {
++        items.delete(key);
++        if (++count === 1000) break;
++    }
++}

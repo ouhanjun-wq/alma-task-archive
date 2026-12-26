@@ -167,6 +167,7 @@ func hudConsoleButton(c *ui.Context, p *theme.Palette, label string) ui.Element 
 // The full page and chat panel are mutually exclusive placements of the
 // same native WebView. Removing its placement hides it and retains the page.
 func (a *App) hudConsole(c *ui.Context, p *theme.Palette, st *hudAppState) {
+	a.hudIdle(st, false, false)
 	if !st.consoleChecked {
 		a.hudRefreshConsole(st)
 	}

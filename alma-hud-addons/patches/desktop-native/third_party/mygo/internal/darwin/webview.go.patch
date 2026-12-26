@@ -1,0 +1,18 @@
+--- a/desktop-native/third_party/mygo/internal/darwin/webview.go
++++ b/desktop-native/third_party/mygo/internal/darwin/webview.go
+@@ -386,2 +386,15 @@ func registerClipViewClass() {
+ 	})
+ }
++
++func (w *window) SetBackgroundThrottling(on bool) {
++	if w.web == 0 {
++		return
++	}
++	withPool(func() {
++		cfg := send(w.web, "configuration")
++		setBackgroundThrottling(cfg, send(cfg, "preferences"), on, false)
++		if respondsTo(w.web, "_setWindowOcclusionDetectionEnabled:") {
++			send(w.web, "_setWindowOcclusionDetectionEnabled:", boolArg(on))
++		}
++	})
++}

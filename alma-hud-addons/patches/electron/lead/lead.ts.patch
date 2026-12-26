@@ -1,4 +1,3 @@
-diff --git a/electron/lead/lead.ts b/electron/lead/lead.ts
 --- a/electron/lead/lead.ts
 +++ b/electron/lead/lead.ts
 @@ -52,4 +52,6 @@ export class LeadError extends Error {

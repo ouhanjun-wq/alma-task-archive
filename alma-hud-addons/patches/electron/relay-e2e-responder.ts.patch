@@ -1,0 +1,72 @@
+--- a/electron/relay-e2e-responder.ts
++++ b/electron/relay-e2e-responder.ts
+@@ -12,4 +12,5 @@
+ 
+ import WebSocket from 'ws';
++import { PhoneTunnel } from './phone-screen-access';
+ import { createHash } from 'node:crypto';
+ import { promisify } from 'node:util';
+@@ -226,4 +227,5 @@ export class RelayE2EResponder {
+     private session: E2ESession;
+     private localPort: number;
++    private screen?: PhoneTunnel;
+     private httpAborts = new Map<string, AbortController>();
+     private localSockets = new Map<string, WebSocket>();
+@@ -242,4 +244,5 @@ export class RelayE2EResponder {
+         code: string;
+         localPort: number;
++        phoneScreen?: boolean;
+         send: (data: Uint8Array | string) => void;
+         /** Resolves once the relay socket has room; body chunks wait on it. */
+@@ -272,5 +275,7 @@ export class RelayE2EResponder {
+             compressFrames: process.env.ALMA_NO_RELAY_WS_COMPRESS !== '1',
+             retired: opts.retired,
+-            onReady: () => {},
++            onReady: () => {
++                if (opts.phoneScreen && !opts.retired && !this.destroyed) this.screen = new PhoneTunnel();
++            },
+             onFrame: frame => this.onInnerFrame(frame),
+             onError: message => {
+@@ -288,4 +293,5 @@ export class RelayE2EResponder {
+         if (this.destroyed) return;
+         this.destroyed = true;
++        this.screen?.destroy();
+         for (const controller of this.httpAborts.values()) controller.abort();
+         this.httpAborts.clear();
+@@ -325,4 +331,5 @@ export class RelayE2EResponder {
+         switch (frame.t) {
+             case 'hreq':
++                this.screen?.observe(frame.headers);
+                 void this.proxyHttp(frame as unknown as HttpRequestFrame);
+                 break;
+@@ -366,4 +373,5 @@ export class RelayE2EResponder {
+             }
+             case 'wopen':
++                this.screen?.observe(frame.headers);
+                 this.proxyWsOpen(String(frame.id), String(frame.path || '/'));
+                 break;
+@@ -532,4 +540,15 @@ export class RelayE2EResponder {
+                 } as RequestInit));
+ 
++            // Android sends the pairing-scoped ID in push registration, not wopen.
++            // Bind only on this live E2E phone tunnel after local registration succeeds.
++            if (this.screen && !owner && method === 'POST' && req.path === '/api/mobile/push-devices'
++                && response.status === 200 && whole && whole.length <= SMALL_BODY_LIMIT && !this.destroyed) {
++                try {
++                    const registration = JSON.parse(whole.toString('utf8'));
++                    if (registration?.platform === 'android' && typeof registration.deviceId === 'string') {
++                        this.screen.observe({ 'x-alma-device': registration.deviceId });
++                    }
++                } catch { /* No identity from an unreadable registration. */ }
++            }
+             const resHeaders: Record<string, string> = {};
+             response.headers.forEach((value, key) => {
+@@ -605,5 +624,7 @@ export class RelayE2EResponder {
+         let socket: WebSocket;
+         try {
+-            socket = new WebSocket(owner ? `${owner.replace(/^http/, 'ws')}${path}` : `ws://127.0.0.1:${this.localPort}${path}`);
++            const proof = !owner && process.platform === 'darwin' && this.screen?.upgrade(path);
++            if (proof) socket = new WebSocket(`ws://127.0.0.1:${this.localPort}${path}`, { headers: proof, followRedirects: false });
++            else socket = new WebSocket(owner ? `${owner.replace(/^http/, 'ws')}${path}` : `ws://127.0.0.1:${this.localPort}${path}`);
+         } catch (error) {
+             this.send({ t: 'werr', id, message: error instanceof Error ? error.message : String(error) });

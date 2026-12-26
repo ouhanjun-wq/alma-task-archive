@@ -1,0 +1,86 @@
+--- a/server-go/internal/activity/recorder/cudaemon.go
++++ b/server-go/internal/activity/recorder/cudaemon.go
+@@ -26,4 +26,5 @@ import (
+ 	"os/exec"
+ 	"path/filepath"
++	"runtime"
+ 	"strconv"
+ 	"sync"
+@@ -90,7 +91,18 @@ type cuReply struct {
+ }
+ 
++func (d *CUDaemon) screenReady() bool {
++	if d.Grants == nil {
++		return false
++	}
++	ok, _ := d.Grants()
++	return ok
++}
++
+ // ShotDisplay is computerUseManager.shotDisplay({one_shot: true}): the
+ // main display as a JPEG at out, at most maxWidth wide.
+ func (d *CUDaemon) ShotDisplay(out string, maxWidth int, quality float64) (string, error) {
++	if runtime.GOOS == "darwin" && !d.screenReady() {
++		return "", errors.New("sc_not_granted")
++	}
+ 	d.mu.Lock()
+ 	defer d.mu.Unlock()
+@@ -114,4 +126,20 @@ func (d *CUDaemon) ShotDisplay(out string, maxWidth int, quality float64) (strin
+ // returns its reply's data.
+ func (d *CUDaemon) Call(cmd string, args any, timeout time.Duration) (json.RawMessage, error) {
++	if runtime.GOOS == "darwin" {
++		switch cmd {
++		case "permissions":
++			if d.Grants == nil {
++				return json.RawMessage(`{"accessibility":null,"screen_recording":null}`), nil
++			}
++			sc, ax := d.Grants()
++			return json.Marshal(map[string]bool{"accessibility": ax, "screen_recording": sc})
++		case "remote_input":
++			return nil, errors.New("phone_auth_required")
++		case "shot", "shot_window", "shot_display", "get_app_state", "appshot_capture", "pip_open", "pip_arm", "screen_windows":
++			if !d.screenReady() {
++				return nil, errors.New("sc_not_granted")
++			}
++		}
++	}
+ 	d.mu.Lock()
+ 	defer d.mu.Unlock()
+@@ -200,29 +228,18 @@ func (d *CUDaemon) adoptOrReplaceLocked() bool {
+ 		return true
+ 	}
+-	var screen, ax bool
+-	if d.Grants != nil {
+-		screen, ax = d.Grants()
+-	}
+-	if !screen && !ax {
++	if d.Grants == nil {
+ 		return true
+ 	}
+-	var perms struct {
+-		Accessibility   *bool `json:"accessibility"`
+-		ScreenRecording *bool `json:"screen_recording"`
++	if _, ax := d.Grants(); !ax {
++		return true
+ 	}
+-	if data, err := d.sendLocked("permissions", map[string]any{}, 3*time.Second); err == nil {
+-		_ = json.Unmarshal(data, &perms)
++	var ping struct {
++		PassivePermissions bool  `json:"passive_permissions"`
++		Accessibility      *bool `json:"accessibility"`
+ 	}
+-	has := func(b *bool) bool { return b != nil && *b }
+-	if (!screen || has(perms.ScreenRecording)) && (!ax || has(perms.Accessibility)) {
++	data, err := d.sendLocked("ping", map[string]any{}, 3*time.Second)
++	if err != nil || json.Unmarshal(data, &ping) != nil || !ping.PassivePermissions || ping.Accessibility == nil || *ping.Accessibility {
+ 		return true
+ 	}
+-	show := func(b *bool) string {
+-		if b == nil {
+-			return "undefined"
+-		}
+-		return strconv.FormatBool(*b)
+-	}
+-	d.logf("[computer-use] replacing a daemon this process did not start (screen=%s ax=%s)", show(perms.ScreenRecording), show(perms.Accessibility))
+ 	if d.nc != nil {
+ 		_, _ = d.sendLocked("shutdown", map[string]any{}, 2*time.Second)

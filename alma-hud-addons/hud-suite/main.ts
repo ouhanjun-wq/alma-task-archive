@@ -44,13 +44,13 @@ export async function activate(context: any) {
   // Only an in-process capability may describe identity, ACLs or billable models.
   // Never derive them from the webview, a list of recent chats or a tool argument.
   // This read is independent of any task or thread advertised by the webview.
-  const almaHost = createAlmaLeadHost(context, () => hudChat.getTaskList(true));
+  const almaHost = createAlmaLeadHost(context, () => hudChat.getTaskList());
   const binding: LeadHost = context.leadHost ?? almaHost;
   async function refreshLead() {
     if (binding !== almaHost) return '';
     try {
       const status = await almaHost.refresh();
-      return status.ok ? '' : status.unavailable || '尚未核实当前宿主权限';
+      return status.ok===true ? '' : status.unavailable || '尚未核实当前宿主权限';
     } catch { return '当前宿主无法核验线程、型号或授权'; }
   }
   const host: LeadHost | undefined = binding && typeof binding.current === 'function' &&
@@ -74,7 +74,7 @@ export async function activate(context: any) {
   // selected task. Native views resolve membership from their host task list.
   const currentScope = () => binding === almaHost ? '' : identity()?.scope || '';
   const adapter = createLeadAdapter(host && { ...host, current: identity });
-  const orchestrator = new ModelOrchestrator({ desktopRelay, adapter });
+  const orchestrator = new ModelOrchestrator({ hudChat, desktopRelay, adapter });
   const routingFor = async (taskType: Parameters<ModelOrchestrator['getRouting']>[0], allowPay: boolean) => {
     const error = await refreshLead();
     if (error) return { ok:false, error, candidates:[] };
@@ -127,8 +127,10 @@ export async function activate(context: any) {
 
   const trend=new UsageTrend();
   let liveUsage:any=null;
+  let meterHealth='awaiting-host';
   const localServer = new LocalServer({
     liveUsage:()=>liveUsage,
+    meterHealth:()=>meterHealth,
     aggregator,
     hudChat,
     orchestrator, dispatch, routingFor, currentThreadId, currentScope, dispatchGoalRuns,
@@ -205,9 +207,11 @@ export async function activate(context: any) {
   };
   let latestGraph:any;
   const meterWatch=meter && context.watchHudUsage((value:any)=>{
+    meterHealth=value?'reading':'no-reading';
     meterBind=value?AsyncLocalStorage.snapshot():undefined;
     if(!value || latestGraph?.focusedId!==value.threadId)latestGraph=undefined;
-    publishMeter(trend.source(value,latestGraph?.liveGraph));
+    try {publishMeter(trend.source(value,latestGraph?.liveGraph))}
+    catch { meterHealth='projection-error';logger.warn('[hud-suite] usage projection failed') }
   });
   // statusBarManager binds text to currentHookThread(). Restore that context on timer deltas.
   let lastBadge='', bound='', bind:ReturnType<typeof AsyncLocalStorage.snapshot>|undefined;
@@ -294,6 +298,7 @@ export async function activate(context: any) {
       panel.postMessage({type:'delta',delta:{...pendingDelta,currentThreadId:currentThreadId(),currentScope:currentScope(),dispatchGoalRuns:dispatchGoalRuns()},consoleUrl});
       pendingDelta=null;
     },32);
+    deltaTimer.unref();
   };
   aggregator.on('delta', onDelta);
   aggregator.on('reader-jump',jump=>panel.postMessage({type:'reader-jump',jump}));
@@ -392,7 +397,7 @@ export async function activate(context: any) {
         const routing = await routingFor(msg.taskType || 'general', msg.allowPayPerUse === true || msg.allowPay === true);
         panel.postMessage({ type: 'routingData', requestId:msg.requestId, routing, consoleUrl });
       } else if (msg.type === 'getSharedContext') {
-        const sharedContext = orchestrator.getSharedContext(msg.taskId || null);
+        const sharedContext = await orchestrator.getSharedContext(msg.taskId || null);
         panel.postMessage({ type: 'sharedContextData', sharedContext, consoleUrl });
       } else if (msg.type === 'dispatchTask') {
         const params = dispatchParams(msg);
@@ -407,7 +412,7 @@ export async function activate(context: any) {
         panel.postMessage({ type: 'taskDetail', id: msg.id, detail, graph });
       } else if (msg.type === 'readPacket') {
         const res = safeReadTextPacket(String(msg.path || ''));
-        panel.postMessage(res.ok ? { type: 'packet', ok: true, packet: res } : { type: 'packet', ok: false, error: res.error });
+        panel.postMessage(res.ok===true ? { type: 'packet', ok: true, packet: res } : { type: 'packet', ok: false, error: res.error });
       } else if (msg.type === 'updatePref' && msg.patch && typeof msg.patch === 'object') {
         const prev = (await storage.local.get('prefs', {})) || {};
         const merged = { ...prev, ...msg.patch };

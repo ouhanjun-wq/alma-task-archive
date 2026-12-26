@@ -1,4 +1,3 @@
-diff --git a/desktop-native/internal/app/messages_markdown.go b/desktop-native/internal/app/messages_markdown.go
 --- a/desktop-native/internal/app/messages_markdown.go
 +++ b/desktop-native/internal/app/messages_markdown.go
 @@ -2,5 +2,5 @@ package app

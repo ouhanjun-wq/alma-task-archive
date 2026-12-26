@@ -1,0 +1,13 @@
+--- a/electron/services/windowCaptureService.ts
++++ b/electron/services/windowCaptureService.ts
+@@ -1,3 +1,3 @@
+-import { app, clipboard, dialog, ipcMain, nativeImage, screen } from '../headless/electron-shim';
++import { systemPreferences, app, clipboard, dialog, ipcMain, nativeImage, screen } from '../headless/electron-shim';
+ import { promises as fsp } from 'node:fs';
+ import os from 'node:os';
+@@ -160,4 +160,5 @@ export async function captureComposedViaRenderer(options: HeadlessCaptureOptions
+  */
+ async function captureNativeWindowPng(windowId: string): Promise<Buffer> {
++    if (systemPreferences.getMediaAccessStatus('screen') !== 'granted') throw new Error('sc_not_granted');
+     const tmpFile = path.join(os.tmpdir(), `alma-window-capture-${randomUUID()}.png`);
+     try {

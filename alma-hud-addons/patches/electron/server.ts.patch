@@ -1,20 +1,25 @@
-diff --git a/electron/server.ts b/electron/server.ts
 --- a/electron/server.ts
 +++ b/electron/server.ts
-@@ -193,5 +193,5 @@ import { BOARD_UPLOAD_PATH, registerBoardRoutes } from './board/routes';
+@@ -115,4 +115,5 @@ import { hermesToolMiddleware } from '@ai-sdk-tool/parser';
+ import { WebSocketServer, WebSocket } from 'ws';
+ import { attachIabLiveSocket } from './iab-live';
++import { admitPhone, screenDenied } from './phone-screen-access';
+ import { attachScreenLiveSocket, screenLiveDiagnostics } from './screen-live';
+ import { parseFitParam } from './screen-phone-display';
+@@ -193,5 +194,5 @@ import { BOARD_UPLOAD_PATH, registerBoardRoutes } from './board/routes';
  import { SwarmService } from './swarm/swarm';
  import { registerSwarmRoutes } from './swarm/routes';
 -import { LeadService } from './lead/lead';
 +import { LeadError, LeadService } from './lead/lead';
  import { registerLeadRoutes } from './lead/routes';
  import { GoLeadProxy, type LeadApi } from './lead/goProxy';
-@@ -823,5 +823,4 @@ import { createIdempotencyMiddleware } from './idempotent-requests';
+@@ -823,5 +824,4 @@ import { createIdempotencyMiddleware } from './idempotent-requests';
  import { GoMobileRelayLink } from './go-mobile-relay';
  import { GoTeamLink } from './go-team';
 -import { normalizeReplyTo } from '../shared/lib/messageReply';
  import { MacNotificationWatcher, batchText, dropMutedChats, filterBatch, sqliteRecordReader } from './personal/macNotifications';
  import type { TelegramExternalMessage } from './channels/telegram-bot';
-@@ -841,5 +840,6 @@ import { RelevantHandoff, relevantForGo } from './services/relevantHandoff';
+@@ -841,5 +841,6 @@ import { RelevantHandoff, relevantForGo } from './services/relevantHandoff';
  import { probeFocusedWindow, type FrontAppContext, type TraversalResult } from './services/focusedWindowProbe';
  import { generateActivityReport } from './services/activityReport';
 -import { pluginHooks } from './plugins/hooks';
@@ -22,14 +27,20 @@ diff --git a/electron/server.ts b/electron/server.ts
 +import { deliverHudUserCommit, hasHudUserCommitListener, mayIntakeFromThread, nativeComposerIntent } from './plugins/user-commit';
  import { transformSystemPrompt, transformTurnParams, wantsTurnParams } from './plugins/turnTransforms';
  import { setIsolatedThreadLookup } from './plugins/isolation';
-@@ -861,4 +861,6 @@ import { recordRouteTable, writeRouteTable } from './route-table';
+@@ -861,4 +862,6 @@ import { recordRouteTable, writeRouteTable } from './route-table';
  import { attachPluginUIHostSocket, cancelPluginUIProgress, PLUGIN_UI_HOST_PATH, PLUGIN_UI_HOST_VERSION } from './plugins/uiHost';
  import { providerRegistry } from './plugins/providerRegistry';
 +import { hudLiveMeter } from './plugins/hudLiveUsage';
 +import { readHudLeadSnapshot } from './plugins/hudLeadSnapshot';
  import { noTeamModelNotice, pickAutomatedTurnModel } from './automated-turn-model';
  import { cancelPrompt as cancelSignInPrompt, completeCallback as completeSignInCallback, listPrompts as listSignInPrompts } from './plugins/remoteSignIn';
-@@ -9807,6 +9809,25 @@ Write it in the same language as the user's message (or the agent's reply if the
+@@ -7357,4 +7360,5 @@ export class APIServer {
+             res.json({
+                 available: computerUseManager.isAvailable(),
++                passive_permissions: true,
+                 helper_path: computerUseManager.helperPath(),
+                 platform: process.platform,
+@@ -9807,6 +9811,25 @@ Write it in the same language as the user's message (or the agent's reply if the
                          cwd: ws && !ws.remoteHostId && !ws.isTemporary ? ws.path : null,
                          effort: t.reasoningEffort ?? null,
 +                        model: t.model ?? null,
@@ -55,7 +66,7 @@ diff --git a/electron/server.ts b/electron/server.ts
 +                },
                  createThread: (title, opts) => {
                      const project = opts.projectId ? databaseService.getWorkspaceById(opts.projectId) : undefined;
-@@ -21690,6 +21711,9 @@ Write it in the same language as the user's message (or the agent's reply if the
+@@ -21690,6 +21713,9 @@ Write it in the same language as the user's message (or the agent's reply if the
          try {
              const input = parseThreadSend(body, threadId);
 +            const leadExact = (body as { leadExactModel?: unknown } | null)?.leadExactModel === true;
@@ -65,13 +76,13 @@ diff --git a/electron/server.ts b/electron/server.ts
 +                throw new ThreadSendError(409, 'Lead worker model changed: ' + threadId);
              const from = input.fromThreadId ? databaseService.getThreadById(input.fromThreadId) : undefined;
              // If an active Lead dispatches to a brand-new empty thread via `alma thread send`
-@@ -21709,4 +21733,5 @@ Write it in the same language as the user's message (or the agent's reply if the
+@@ -21709,4 +21735,5 @@ Write it in the same language as the user's message (or the agent's reply if the
              const metadata: Record<string, unknown> = { automated: true, ...(input.fromThreadId ? { fromThreadId: input.fromThreadId } : {}) };
              if (this.threadBusy(threadId, 'thread send') || this.threadSendsInFlight.has(threadId)) {
 +                if (leadExact) throw new ThreadSendError(409, 'Lead worker is busy: ' + threadId);
                  if (this.steerActiveGeneration(threadId, userTurn, metadata)) {
                      const ignored: string[] = [];
-@@ -21730,4 +21755,8 @@ Write it in the same language as the user's message (or the agent's reply if the
+@@ -21730,4 +21757,8 @@ Write it in the same language as the user's message (or the agent's reply if the
              }
              const model = await this.resolveAutomatedTurnModel(threadId, 'ThreadSend', input.model);
 +            if (leadExact && (!input.model || model !== input.model))
@@ -80,14 +91,14 @@ diff --git a/electron/server.ts b/electron/server.ts
 +                throw new ThreadSendError(409, 'Lead worker is busy: ' + threadId);
              if (!model) throw new ThreadSendError(400, 'No usable model for this thread; pass --model provider:model');
              // A started turn has no composer to send tool settings: the thread's
-@@ -22214,4 +22243,6 @@ Write it in the same language as the user's message (or the agent's reply if the
+@@ -22214,4 +22245,6 @@ Write it in the same language as the user's message (or the agent's reply if the
       */
      private applyThreadSyncSideEffects(type: string, data: any): boolean {
 +        // Observe the existing stream without sending a second request or blocking delivery.
 +        try { hudLiveMeter.event(type,data); } catch { /* optional telemetry */ }
          // go-bridge(b79): a list the Go server stored reaches Node's mirror here.
          if (type === 'todo_update') mirrorTodoUpdate(data);
-@@ -22550,5 +22581,6 @@ Write it in the same language as the user's message (or the agent's reply if the
+@@ -22550,5 +22583,6 @@ Write it in the same language as the user's message (or the agent's reply if the
          sourceClient: WebSocket,
          reply: (msg: string) => void,
 -        goClaim?: GoClaim
@@ -95,7 +106,7 @@ diff --git a/electron/server.ts b/electron/server.ts
 +        localComposerPeer = false
      ): Promise<void> {
          // go-bridge(turns) B26: the Go server claimed this send's thread before
-@@ -22734,4 +22766,10 @@ Write it in the same language as the user's message (or the agent's reply if the
+@@ -22734,4 +22768,10 @@ Write it in the same language as the user's message (or the agent's reply if the
                      ephemeralModel,
                      userMessageMetadata,
 +                    nativeComposerCommit:
@@ -106,21 +117,21 @@ diff --git a/electron/server.ts b/electron/server.ts
 +                            : undefined,
                      ephemeralContext,
                      fromQuickChat,
-@@ -24031,5 +24069,5 @@ Write it in the same language as the user's message (or the agent's reply if the
+@@ -24031,5 +24071,5 @@ Write it in the same language as the user's message (or the agent's reply if the
          this.sendSteerChangeToGo({ action: 'sync', queues: this.pendingSteeringMessages.snapshot(), bodies: this.pendingSteeringMessages.snapshotBodies() }, ws);
          this.sendStopHoldToGo(null, ws);
 -        type GoClient = { releasePresence?: () => void; phoneShim?: WebSocket };
 +        type GoClient = { releasePresence?: () => void; phoneShim?: WebSocket; localComposer?: boolean };
          const clients = new Map<string, GoClient>();
          const toGo = (msg: Record<string, unknown>) => {
-@@ -24262,5 +24300,5 @@ Write it in the same language as the user's message (or the agent's reply if the
+@@ -24262,5 +24302,5 @@ Write it in the same language as the user's message (or the agent's reply if the
              if (env.op === 'open') {
                  release(clientId);
 -                const c: GoClient = {};
 +                const c: GoClient = { localComposer: (env as { localComposer?: unknown }).localComposer === true && env.phone !== true };
                  if (env.phone === true) {
                      c.releasePresence = this.mobilePresence.socketOpened();
-@@ -24300,5 +24338,11 @@ Write it in the same language as the user's message (or the agent's reply if the
+@@ -24300,5 +24340,11 @@ Write it in the same language as the user's message (or the agent's reply if the
                      };
                  }
 -                void this.handleThreadSyncClientMessage(env.payload, ws, msg => toGo({ op: 'send', clientId, payload: msg }), goClaim);
@@ -133,7 +144,20 @@ diff --git a/electron/server.ts b/electron/server.ts
 +                );
              } else if (env.op === 'close') {
                  release(clientId);
-@@ -27989,4 +28033,29 @@ ${memoryList}`;
+@@ -24354,5 +24400,11 @@ Write it in the same language as the user's message (or the agent's reply if the
+                 return;
+             }
+-            if (isPhoneRequest(req.headers)) {
++            const macScreen = process.platform === 'darwin' && path === '/ws/screen';
++            if (macScreen && !admitPhone(ws, req, id => !!mobilePush && !mobilePush.isRevoked(id)
++                && mobilePush.listDevices().some(device => device.deviceId === id))) {
++                screenDenied(ws, 'phone_auth_required');
++                return;
++            }
++            if (macScreen || isPhoneRequest(req.headers)) {
+                 this.phoneSockets.add(ws);
+                 ws.once('close', () => this.phoneSockets.delete(ws));
+@@ -27989,4 +28041,29 @@ ${memoryList}`;
       * options after the preamble's rewrites.
       */
 +    private hasHudUserCommitListener(threadId: string): boolean {
@@ -163,7 +187,7 @@ diff --git a/electron/server.ts b/electron/server.ts
 +
      private async prepareTurn(
          threadId: string,
-@@ -28000,4 +28069,8 @@ ${memoryList}`;
+@@ -28000,4 +28077,8 @@ ${memoryList}`;
          const finalizing = this.goTurnBridge?.stopGate(threadId);
          if (finalizing) await finalizing;
 +        // Consume the observer intent here so it cannot be forwarded with
@@ -172,27 +196,27 @@ diff --git a/electron/server.ts b/electron/server.ts
 +        if (opts && nativeComposerCommit) opts.nativeComposerCommit = undefined;
          // Track user message ID for snapshot association later (declared here for proper scoping)
          let savedUserMessageId: string | undefined;
-@@ -28146,5 +28219,5 @@ ${memoryList}`;
+@@ -28146,5 +28227,5 @@ ${memoryList}`;
              // never carry multi-MB strings (the main "submit freezes the app" cause).
              const rawUserMessage = {
 -                id: `user-${Date.now()}`,
 +                id: nativeComposerCommit ? `user-native-${nativeComposerCommit.optimisticId}` : `user-${Date.now()}`,
                  role: userMessage.role,
                  parts: userMessage.parts,
-@@ -28197,4 +28270,5 @@ ${memoryList}`;
+@@ -28197,4 +28278,5 @@ ${memoryList}`;
              const withGoClues = <T,>(fn: () => T): T => (goRow && goClues ? shareTimeClueReading(goRow.id, goClues, fn) : fn());
              let savedUserMessage: ChatMessage;
 +            let updatedExistingUserRow = false;
              if (goRow) {
                  savedUserMessage = goRow;
-@@ -28204,5 +28278,5 @@ ${memoryList}`;
+@@ -28204,5 +28286,5 @@ ${memoryList}`;
                  }
              } else {
 -                [savedUserMessage] = await this.addMessageForTurn(opts, threadId, uiMessage, {
 +                [savedUserMessage, updatedExistingUserRow] = await this.addMessageForTurn(opts, threadId, uiMessage, {
                      ...userInsertOptions,
                      metadata: userOrigin,
-@@ -28219,6 +28293,9 @@ ${memoryList}`;
+@@ -28219,6 +28301,9 @@ ${memoryList}`;
                  .catch(error => console.warn('[TimeClues] Original-message index failed:', error));
  
 -            // Assign user message ID for snapshot association
@@ -203,7 +227,14 @@ diff --git a/electron/server.ts b/electron/server.ts
 +            }
  
              // Kick the title off from the user message alone, so the sidebar
-@@ -36800,4 +36877,105 @@ ${memoryList}`;
+@@ -33560,5 +33645,5 @@ ${memoryList}`;
+                 // Log timing every 20 iterations
+                 _streamPerfLogCounter++;
+-                if (_streamPerfLogCounter % 20 === 0) {
++                if (_streamPerfLogCounter % 20 === 0 && process.env.ALMA_DEBUG_STREAM_PERF === '1') {
+                     console.log(
+                         `[StreamPerf] iter=${streamLoopIterationCount} yieldGap=${_yieldGapMs.toFixed(1)}ms fastPath=${(_broadcastDoneTs - _loopStartTs).toFixed(1)}ms parts=${uiMessage.parts?.length ?? 0}`
+@@ -36800,4 +36885,105 @@ ${memoryList}`;
              (databaseService.getThreadById(id)?.metadata as Record<string, unknown> | null | undefined)?.isolated === true;
          setIsolatedThreadLookup(threadIsolated);
 +        // Only the active ordinary chat and a subscription allow-list, no message bodies or secrets.
@@ -309,3 +340,9 @@ diff --git a/electron/server.ts b/electron/server.ts
 +        }));
          // Set chat callbacks for plugin context
          pluginManager.setChatCallbacks(
+@@ -43916,4 +44102,5 @@ ${result.logs}
+             if (cfg.e2eEncryption) this.startLanDirect(cfg.connectCode);
+             this.mobileRelay = new MobileRelayClient({
++                phoneScreen: true,
+                 serverUrl: cfg.serverUrl,
+                 connectCode: cfg.connectCode,

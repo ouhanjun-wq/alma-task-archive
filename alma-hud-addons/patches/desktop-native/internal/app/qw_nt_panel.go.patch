@@ -1,0 +1,21 @@
+--- a/desktop-native/internal/app/qw_nt_panel.go
++++ b/desktop-native/internal/app/qw_nt_panel.go
+@@ -476,5 +476,6 @@ func (a *App) qwNtTakeCard(x, y, pw, ph int) *qwNtCard {
+ // Deny stopped answering after a click or two (Discord: Freedom).
+ func qwNtPollPointer(it *qwNtItem, w *mygo.Window, stop chan struct{}) {
+-	t := time.NewTicker(szNtPollInterval) // sz_nt.go
++	var last mygo.Point
++	t := time.NewTimer(szNtPollInterval) // sz_nt.go
+ 	defer t.Stop()
+ 	for {
+@@ -493,4 +494,10 @@ func qwNtPollPointer(it *qwNtItem, w *mygo.Window, stop chan struct{}) {
+ 		r := it.hit
+ 		in := r.W > 0 && x >= r.X && x < r.X+r.W && y >= r.Y && y < r.Y+r.H
++		delay := szNtPollInterval
++		if p == last || r.W <= 0 || x < r.X-48 || x > r.X+r.W+48 || y < r.Y-48 || y > r.Y+r.H+48 {
++			delay = 100 * time.Millisecond
++		}
++		last = p
++		t.Reset(delay)
+ 		change := in == it.through
+ 		if change {

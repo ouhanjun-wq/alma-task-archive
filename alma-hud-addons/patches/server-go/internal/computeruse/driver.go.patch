@@ -1,0 +1,14 @@
+--- a/server-go/internal/computeruse/driver.go
++++ b/server-go/internal/computeruse/driver.go
+@@ -272,4 +272,11 @@ func (d *Driver) call(ctx context.Context, cmd string, args any, timeout time.Du
+ 		return result{err: newCUError("unsupported_platform", UnsupportedPlatformMessage)}, false
+ 	}
++	// Only the authenticated Screen session uses the separate screen lanes.
++	switch cmd {
++	case "remote_input":
++		return result{err: newCUError("phone_auth_required", "Remote input needs a paired phone session")}, false
++	case "permissions", "shot", "shot_display", "shot_window", "appshot_capture", "get_app_state", "click", "perform_secondary_action", "drag", "type", "type_text", "press", "press_key", "scroll", "set_value", "select_text":
++		return result{}, true // The Node route checks live grants and existing per-app approvals.
++	}
+ 	c, res, deferred := d.connect(ctx)
+ 	if c == nil {

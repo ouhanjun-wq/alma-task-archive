@@ -1,0 +1,26 @@
+--- a/desktop-native/internal/app/as_service.go
++++ b/desktop-native/internal/app/as_service.go
+@@ -150,4 +150,7 @@ func (a *App) asOnSettings(tree map[string]any) {
+ 			return
+ 		}
++		if ok, known := slScreenAccess(); known && !ok {
++			return
++		}
+ 		asPrewarmShutter(s.dataDir)
+ 		if err := s.cl.Ping(a.ctx); err != nil {
+@@ -272,4 +275,7 @@ func (a *App) asDisarm() {
+ // daemon; re-arm once after 1.5s.
+ func (a *App) asDisconnected() {
++	if ok, known := slScreenAccess(); known && !ok {
++		return
++	}
+ 	s := a.asSvc()
+ 	s.mu.Lock()
+@@ -339,4 +345,7 @@ func (a *App) asCaptureNow() error {
+ // nothing draws.
+ func (a *App) asDispatch(cached *asdaemon.Frontmost) (*asdaemon.Capture, error) {
++	if ok, known := slScreenAccess(); known && !ok {
++		return nil, fmt.Errorf("sc_not_granted")
++	}
+ 	s := a.asSvc()
+ 	s.mu.Lock()

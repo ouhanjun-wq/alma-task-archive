@@ -1,0 +1,169 @@
+--- a/electron/screen-live.ts
++++ b/electron/screen-live.ts
+@@ -85,4 +85,6 @@
+  */
+ 
++import { screenDenied, screenFailure } from './phone-screen-access';
++import { listNativeCaptureSources } from './window-capture-native-host';
+ import { desktopCapturer, powerSaveBlocker, screen, systemPreferences } from './headless/electron-shim';
+ import { createHash, randomBytes } from 'node:crypto';
+@@ -563,5 +565,5 @@ function pickDisplay(list: ScreenDisplay[], requested?: number): ScreenDisplay |
+ 
+ /** The desktopCapturer source for a display — only when the app already holds Screen Recording (asking prompts on the user's screen). */
+-async function displaySource(display: ReturnType<typeof displayInfo>, edge: number): Promise<RtcDisplaySource | undefined> {
++async function displaySource(ws: WebSocket, display: ReturnType<typeof displayInfo>, edge: number): Promise<RtcDisplaySource | undefined> {
+     // Windows (sl_wincapture_windows.go) and Linux Wayland wlroots
+     // (sl_wlcapture_linux.go): the native app grabs the monitor directly and
+@@ -570,9 +572,9 @@ async function displaySource(display: ReturnType<typeof displayInfo>, edge: numb
+     if (process.platform !== 'darwin' && process.platform !== 'win32' && process.platform !== 'linux') return undefined;
+     if (process.platform === 'linux' && process.env.ALMA_NO_LINUX_NATIVE_CAPTURE === '1') return undefined;
+-    if (systemPreferences.getMediaAccessStatus('screen') !== 'granted') return undefined;
++    if (screenFailure(ws) || systemPreferences.getMediaAccessStatus('screen') !== 'granted') return undefined;
+     // Just made: the capture finds it by its id before the source list does.
+     if (phoneDisplays.isPhoneDisplay(display.id)) return { kind: 'display', id: `screen:${display.id}:0`, maxWidth: edge, maxHeight: edge };
+     try {
+-        const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
++        const sources = process.platform === 'darwin' ? await listNativeCaptureSources(['screen']) : await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
+         const match =
+             sources.find(s => s.display_id === String(display.id)) ??
+@@ -588,9 +590,9 @@ async function displaySource(display: ReturnType<typeof displayInfo>, edge: numb
+ 
+ /** The desktopCapturer source for one window (same Screen Recording rule as displaySource). */
+-async function windowSource(windowId: number, edge: number): Promise<RtcDisplaySource | undefined> {
++async function windowSource(ws: WebSocket, windowId: number, edge: number): Promise<RtcDisplaySource | undefined> {
+     if (process.platform !== 'darwin') return undefined;
+-    if (systemPreferences.getMediaAccessStatus('screen') !== 'granted') return undefined;
++    if (screenFailure(ws) || systemPreferences.getMediaAccessStatus('screen') !== 'granted') return undefined;
+     try {
+-        const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } });
++        const sources = process.platform === 'darwin' ? await listNativeCaptureSources(['window']) : await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } });
+         const match = sources.find(s => s.id.startsWith(`window:${windowId}:`));
+         if (!match) return undefined;
+@@ -635,4 +637,6 @@ export function captureErrorFor(e: unknown): { message: string; code?: string; r
+ 
+ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions = {}): void {
++    if (screenDenied(ws)) return;
++    const phone = process.platform === 'darwin' ? computerUseManager.forPhone(ws) : computerUseManager;
+     let closed = false;
+     let seq = 0;
+@@ -808,5 +812,5 @@ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions
+ 
+     const send = (msg: Record<string, unknown>) => {
+-        if (closed || ws.readyState !== ws.OPEN) return;
++        if (closed || ws.readyState !== ws.OPEN || screenFailure(ws)) return;
+         try {
+             ws.send(JSON.stringify(msg));
+@@ -946,5 +950,5 @@ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions
+         if (own?.windows) return own.windows({ icons, thumbWidth });
+         if (ownGrabs || process.platform !== 'darwin' || !helper) return null;
+-        return (await computerUseManager.screenWindows({ icons, thumb_width: thumbWidth })).windows;
++        return (await phone.screenWindows({ icons, thumb_width: thumbWidth })).windows;
+     };
+     const focusOne = (wid: number) =>
+@@ -1083,4 +1087,5 @@ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions
+ 
+     const onFrame = (frame: IabFrame) => {
++        if (closed || screenDenied(ws)) return;
+         latestFrame = frame;
+         if (rtc && !rtcNative) rtc.sendFrame(frame);
+@@ -1126,5 +1131,5 @@ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions
+ 
+     const tick = async () => {
+-        if (closed || pumpBusy || fitFirst) return;
++        if (closed || pumpBusy || fitFirst || screenDenied(ws)) return;
+         // Linux and Windows capture through the desktop's own screen, never
+         // the Mac's computer-use helper: until it is open (a phone's first
+@@ -1140,5 +1145,5 @@ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions
+                 pumpBusy = true;
+                 try {
+-                    const r = await computerUseManager.shotWindow({ out: tmpPath, window_id: windowId, max_width: WINDOW_PROBE_WIDTH, quality: 0.3 });
++                    const r = await phone.shotWindow({ out: tmpPath, window_id: windowId, max_width: WINDOW_PROBE_WIDTH, quality: 0.3 });
+                     noteWindow(r.window);
+                 } catch (e) {
+@@ -1208,5 +1213,5 @@ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions
+             let frame: IabFrame;
+             if (windowId !== undefined && !locked && !ownScreen) {
+-                const r = await computerUseManager.shotWindow(
++                const r = await phone.shotWindow(
+                     { out: tmpPath, window_id: windowId, max_width: maxWidth, quality, inline: true },
+                     { signal: session.signal, timeoutMs: LIVE_SHOT_TIMEOUT_MS }
+@@ -1226,5 +1231,5 @@ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions
+                 if (ownScreen.honorsCursor) noteShotCursor(true);
+             } else {
+-                const r = await computerUseManager.shotDisplay(
++                const r = await phone.shotDisplay(
+                     { out: tmpPath, max_width: maxWidth, quality, display_id: displayId, shows_cursor: cursorPlan().shotCursor, inline: true },
+                     { signal: session.signal, timeoutMs: LIVE_SHOT_TIMEOUT_MS }
+@@ -1257,4 +1262,10 @@ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions
+                 return;
+             }
++            if (process.platform === 'darwin' && (screenDenied(ws) ||
++                /sc_not_granted|screen_permission_required|screen recording|not authorized|permission denied|user declined/i.test(String((e as {code?: string})?.code) + ' ' + String(e)))) {
++                pumpBusy = false;
++                screenDenied(ws, 'screen_permission_required');
++                return;
++            }
+             captureFailures += 1;
+             const retryable = isRetryableComputerUseError(e);
+@@ -1342,8 +1353,8 @@ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions
+                     let r;
+                     try {
+-                        r = await computerUseManager.remoteInput(args);
++                        r = await phone.remoteInput(args);
+                     } catch (e) {
+                         if (e instanceof ComputerUseError && (e.code === 'connection_reset' || e.code === 'helper_disconnected')) {
+-                            r = await computerUseManager.remoteInput(args);
++                            r = await phone.remoteInput(args);
+                         } else {
+                             throw e;
+@@ -1723,4 +1734,5 @@ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions
+ 
+     const handleInput = (msg: Record<string, unknown>) => {
++        if (closed || screenDenied(ws)) return;
+         // Heard from (the socket or the video's data channel): a phone that
+         // reports its stats is watched for silence from then on.
+@@ -2196,4 +2208,5 @@ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions
+      */
+     const startRtc = async (relayOnly: boolean, audio = false, hevc444 = false) => {
++        if (closed || screenDenied(ws)) return;
+         stopRtc('closed');
+         rtcCreatedAt = Date.now();
+@@ -2226,5 +2239,5 @@ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions
+         const src = videoSourceSize();
+         const limits = videoLimits(src.w, src.h, videoView, videoQuality, videoBackground);
+-        const source = locked ? undefined : windowId !== undefined ? await windowSource(windowId, limits.edge) : await displaySource(display, limits.edge);
++        const source = locked ? undefined : windowId !== undefined ? await windowSource(ws, windowId, limits.edge) : await displaySource(ws, display, limits.edge);
+         if (closed || generation !== rtcGeneration) return;
+         rtcCaptures = !!source;
+@@ -2232,4 +2245,5 @@ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions
+         const createCursor = cursorPlan().videoCursor;
+         try {
++            if (closed || screenDenied(ws)) return;
+             const session = await iabRtcBridge.createSession({
+                 iceServers,
+@@ -2584,4 +2598,5 @@ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions
+ 
+     ws.on('message', raw => {
++        if (closed || screenDenied(ws)) return;
+         let msg: Record<string, unknown>;
+         try {
+@@ -2643,8 +2658,8 @@ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions
+         // would repeat on the Mac for good.
+         if (!ownGrabs && !INPUT_DRY_RUN) {
+-            for (const key of heldKeys) void computerUseManager.remoteInput({ kind: 'key', key, phase: 'up' }).catch(() => undefined);
++            for (const key of heldKeys) void phone.remoteInput({ kind: 'key', key, phase: 'up' }).catch(() => undefined);
+             if (heldButton) {
+                 const hb = heldButton;
+-                void computerUseManager
++                void phone
+                     .remoteInput({ kind: 'pointer', action: 'up', x: hb.x, y: hb.y, button: hb.button, display_id: hb.display_id, window_id: hb.window_id })
+                     .catch(() => undefined);
+@@ -2686,4 +2701,7 @@ export function attachScreenLiveSocket(ws: WebSocket, options: ScreenLiveOptions
+         void fs.unlink(tmpPath).catch(() => undefined);
+     };
+-    ws.on('close', () => end());
++    const authWatch = process.platform === 'darwin' ? setInterval(() => {
++        if (screenDenied(ws)) end();
++    }, 1000) : undefined;
++    ws.on('close', () => { clearInterval(authWatch); end(); });
+ }

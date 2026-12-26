@@ -12,825 +12,861 @@
   },
   "paths": [
     {
+      "path": "bin/alma",
+      "payload": "patches/bin/alma.patch",
+      "base": "1cd91df7f10cbcfc4992ef0aa88033aeddb16fe330ffbd1546d5c879e699ba17",
+      "after": "8969afba53e77bad95b14f58a880cc14015163dd4386ba4a0c482f7cabd6c49a"
+    },
+    {
+      "path": "computer-use/src/Capture.swift",
+      "payload": "patches/computer-use/src/Capture.swift.patch",
+      "base": "d26f3da3e248a401cb630c77c47c4fa3bb76501e59c378a871ef1a17a920c6fe",
+      "after": "368ea0358e75ba33e74e3212ca2985af20dca8d57925caaef9e37365cc29a7ee"
+    },
+    {
+      "path": "computer-use/src/Daemon.swift",
+      "payload": "patches/computer-use/src/Daemon.swift.patch",
+      "base": "a021fdcb6dc035613b0a7966a051a87332e23e2ed09b5d948f0c58030d5bae88",
+      "after": "308b4d3b7178617a0343c761c158e22479863bf5cef7a4fe3742f9f75ddb5d07"
+    },
+    {
+      "path": "computer-use/src/LockScreen.swift",
+      "payload": "patches/computer-use/src/LockScreen.swift.patch",
+      "base": "d1175cbb3e8b53538c919bc265f82c0e7714b312af39452ee64a121cb7f06e38",
+      "after": "e37d8ef1387af2efd7fd08db15bb4c0f736fdeddb40f1586c933603415d16db3"
+    },
+    {
+      "path": "computer-use/src/RemoteWindows.swift",
+      "payload": "patches/computer-use/src/RemoteWindows.swift.patch",
+      "base": "151bafa6b0f1d2d12c0555e957a3a4db1aed9e49421c97374fc558e6ea266bb5",
+      "after": "effc9da2c480e2b9a9c4ab9816a2233a528490629316a6113c298d3a15c11b4b"
+    },
+    {
+      "path": "desktop-native/cmd/almapack/perf_test.go",
+      "payload": "overlay/desktop-native/cmd/almapack/perf_test.go",
+      "base": null,
+      "after": "5f9b190cb7cd472020f00054d6227576ddba063cac88a296b1ce008e7998eeed"
+    },
+    {
+      "path": "desktop-native/cmd/almapack/stage.go",
+      "payload": "patches/desktop-native/cmd/almapack/stage.go.patch",
+      "base": "2a9d379af9726c61ee103b03e91f8f7127020d49851c7aabf54210ba6a43916d",
+      "after": "e4e7331f44947d91816e190edfb5a344e1443620934e1f7286f3a14e8d2220e3"
+    },
+    {
+      "path": "desktop-native/cmd/almapack/x4_serverpatch.go",
+      "payload": "patches/desktop-native/cmd/almapack/x4_serverpatch.go.patch",
+      "base": "7972bd3ce4c4a36e995aa7d8e6f61758dc85455036e0c6e91b90dc5b0bb2be7b",
+      "after": "9d24678c7b7987bfd2dafcaaf2777e16a93b4a21ad9d4f72e2282110887ede73"
+    },
+    {
+      "path": "desktop-native/internal/app/as_service.go",
+      "payload": "patches/desktop-native/internal/app/as_service.go.patch",
+      "base": "f61f0c7ee3832b92dd322ff48b947d2d321ecda48c44e1c6ba6ccc4605ea8571",
+      "after": "d607b85fb8a38a7ed690d1880073eb681c06572c2e3259782a328c8be86deae1"
+    },
+    {
+      "path": "desktop-native/internal/app/bp_iab.go",
+      "payload": "patches/desktop-native/internal/app/bp_iab.go.patch",
+      "base": "d13aaac4dd3c9cfec661af6750740eefee5bc892c0d60b5d0b2943b1b3da0817",
+      "after": "49ccb7c693f5e5643b873e83e7ff3a2a454b967b6111e90240393b32601cbbbb"
+    },
+    {
+      "path": "desktop-native/internal/app/bp_state.go",
+      "payload": "patches/desktop-native/internal/app/bp_state.go.patch",
+      "base": "293db4b4dc31141016ed0502fef51c1b0743e2fa41986564d64e38e78de10ef9",
+      "after": "6940fb8fcb83f387b2a87ceccd54ee74f573e2153088ca6d57929ba229974c86"
+    },
+    {
+      "path": "desktop-native/internal/app/br_pl_channel.go",
+      "payload": "patches/desktop-native/internal/app/br_pl_channel.go.patch",
+      "base": "a53174dc5e7cda275c244a419af7ba5e53098363cda1625e7a0343b7c0a41e19",
+      "after": "81e0b1208b98a561e56124c8eef01c5467ded2d75d5836045cec7bdf22ded659"
+    },
+    {
+      "path": "desktop-native/internal/app/bz_focus.go",
+      "payload": "patches/desktop-native/internal/app/bz_focus.go.patch",
+      "base": "3bc51180122d24dcee77802bfce0b6e0178ae1b9eab4ee2a45cf0c4e2c470678",
+      "after": "b0ae4ec2b1acca26fb02fb684fde55ed656440c84e6a824fa099ffb747ffc746"
+    },
+    {
       "path": "desktop-native/internal/app/ccw_chatwidth.go",
       "payload": "patches/desktop-native/internal/app/ccw_chatwidth.go.patch",
       "base": "8ff128926a5c26ec79a95ef54036b1134d43c218eca9d0d808edb2ac1ebca7b3",
-      "after": "18994f7c3d947fea029ee44bc12902f03139cbb64c0299c13964e8f6b231b802",
-      "main": "same",
-      "mainSha": "8ff128926a5c26ec79a95ef54036b1134d43c218eca9d0d808edb2ac1ebca7b3"
+      "after": "18994f7c3d947fea029ee44bc12902f03139cbb64c0299c13964e8f6b231b802"
     },
     {
       "path": "desktop-native/internal/app/ccw_chatwidth_test.go",
       "payload": "patches/desktop-native/internal/app/ccw_chatwidth_test.go.patch",
       "base": "94a5079025c7a85ddbfea350509cd85732c4fc72ae52e1d7075093526b0272d0",
-      "after": "8e71296067790db67e39283b415884e2c820bbbf416738074c2b6d51da43d3f4",
-      "main": "same",
-      "mainSha": "94a5079025c7a85ddbfea350509cd85732c4fc72ae52e1d7075093526b0272d0"
+      "after": "8e71296067790db67e39283b415884e2c820bbbf416738074c2b6d51da43d3f4"
     },
     {
       "path": "desktop-native/internal/app/chatview_date.go",
       "payload": "patches/desktop-native/internal/app/chatview_date.go.patch",
       "base": "17c0aacf2e94de3fd95ea55a0223cf66260abd2e306f6fe95208c47bed578f40",
-      "after": "77f1c27820bf7e7801d2ec4e9edaca4152f8aaad5ba6b2f59a5d09d56a6b4d24",
-      "main": "clean",
-      "mainSha": "9812850603be19b1215870ca3c57fe118c509de9ac3117763b6fe9b5110c3d76"
+      "after": "77f1c27820bf7e7801d2ec4e9edaca4152f8aaad5ba6b2f59a5d09d56a6b4d24"
     },
     {
       "path": "desktop-native/internal/app/chatview_route.go",
       "payload": "patches/desktop-native/internal/app/chatview_route.go.patch",
       "base": "02490cdd72f1e5d38f2a27df0ba4cf1c29e94a7774b868a3a51326e896160951",
-      "after": "49c7805bd6a74cb469a82e5c219a94d343187131edde7afaa58c7d4513e71e12",
-      "main": "same",
-      "mainSha": "02490cdd72f1e5d38f2a27df0ba4cf1c29e94a7774b868a3a51326e896160951"
+      "after": "49c7805bd6a74cb469a82e5c219a94d343187131edde7afaa58c7d4513e71e12"
     },
     {
       "path": "desktop-native/internal/app/composer.go",
       "payload": "patches/desktop-native/internal/app/composer.go.patch",
       "base": "2b978193ed136e18486120dcfab5ad37ef85837c7350f6bb30c8ca12284aded3",
-      "after": "8be85206a02c3a7361c6461e651c958f255df055022ac8a940f2320b0f802884",
-      "main": "overlap",
-      "mainSha": "d0eb6130ab17b5e9925ba45a4acfb62525161e6aa1f4d12beaf0250a5966085e"
+      "after": "8be85206a02c3a7361c6461e651c958f255df055022ac8a940f2320b0f802884"
     },
     {
       "path": "desktop-native/internal/app/composer_state.go",
       "payload": "patches/desktop-native/internal/app/composer_state.go.patch",
       "base": "8bfe16dc5ea144098cdfdb36af4aa6ff27da7b16c7cc1cd9c09527ab88aae145",
-      "after": "4cf390e02e24e83189651c2562f0dffd603ac1b98e557b2974bfb58b4b467901",
-      "main": "overlap",
-      "mainSha": "d7329724fc3a9d4a5b272304363b262dbd11a3b22b0dcc8100e69f08be1af8b1"
+      "after": "4cf390e02e24e83189651c2562f0dffd603ac1b98e557b2974bfb58b4b467901"
+    },
+    {
+      "path": "desktop-native/internal/app/d1_ambient.go",
+      "payload": "patches/desktop-native/internal/app/d1_ambient.go.patch",
+      "base": "e9dcdc9e62435845f02dd31470a3ffed276e0b91002bffc626fedd1fad057919",
+      "after": "40a2ee9316eb636850fd93b36d578af23599a37288226f07f9e278916502f3d0"
     },
     {
       "path": "desktop-native/internal/app/f521_fixture.go",
       "payload": "overlay/desktop-native/internal/app/f521_fixture.go",
       "base": null,
-      "after": "32ece0c339d9373b82c691bebe884563b5d7842d74565ee85c87c4ee678fe84b",
-      "main": "new",
-      "mainSha": null
+      "after": "32ece0c339d9373b82c691bebe884563b5d7842d74565ee85c87c4ee678fe84b"
     },
     {
       "path": "desktop-native/internal/app/folio_test.go",
       "payload": "overlay/desktop-native/internal/app/folio_test.go",
       "base": null,
-      "after": "2116d6e1955279578f3cf8b82fd102974569f38d1240b51d31b1f21b35b3deaf",
-      "main": "new",
-      "mainSha": null
+      "after": "2116d6e1955279578f3cf8b82fd102974569f38d1240b51d31b1f21b35b3deaf"
     },
     {
       "path": "desktop-native/internal/app/gd1_launch.go",
       "payload": "patches/desktop-native/internal/app/gd1_launch.go.patch",
       "base": "4afce14164f47c187306590d6f54c2d72334fa6f10b0c40624ffb0cd5776f369",
-      "after": "333dde2cc88b83de81568cb0b6fa1067a05bcac01d3fcf770baf309056f8ed90",
-      "main": "same",
-      "mainSha": "4afce14164f47c187306590d6f54c2d72334fa6f10b0c40624ffb0cd5776f369"
+      "after": "333dde2cc88b83de81568cb0b6fa1067a05bcac01d3fcf770baf309056f8ed90"
+    },
+    {
+      "path": "desktop-native/internal/app/gwcap_darwin.go",
+      "payload": "patches/desktop-native/internal/app/gwcap_darwin.go.patch",
+      "base": "97d03027257484223a8616287a9a6411cedb39b6def53ec7959468e7b3d6599b",
+      "after": "75db03e16b5fbb160bd904aea834fb7ce55bd153a62eb629dd0a31b5e28da28d"
     },
     {
       "path": "desktop-native/internal/app/hud_edge.go",
       "payload": "overlay/desktop-native/internal/app/hud_edge.go",
       "base": null,
-      "after": "664e1a709414c2fdde4fea40290f4c673b152e46664a02bad43f6453303d4a63",
-      "main": "new",
-      "mainSha": null
+      "after": "68f5ccbe3742cea55d43b8e401a75b2a04684f3fec0bf333e0b45aa64b3d0357"
     },
     {
       "path": "desktop-native/internal/app/hud_mini.go",
       "payload": "overlay/desktop-native/internal/app/hud_mini.go",
       "base": null,
-      "after": "d717ea8e9e5e0ea4eb1b29f317b15fbcee1eceaa1408eac19fef36ced8c5fd7b",
-      "main": "new",
-      "mainSha": null
+      "after": "d717ea8e9e5e0ea4eb1b29f317b15fbcee1eceaa1408eac19fef36ced8c5fd7b"
     },
     {
       "path": "desktop-native/internal/app/hud_page.go",
       "payload": "overlay/desktop-native/internal/app/hud_page.go",
       "base": null,
-      "after": "ec2ae2878542ec6577cecd5c27c99c84cb8f8028363ee7c13d49bd166cf64446",
-      "main": "new",
-      "mainSha": null
+      "after": "f5ea7c7da60d60d439e98a84ee10ac6952b662a475f0408677bc97aca0221cd7"
     },
     {
       "path": "desktop-native/internal/app/hud_state.go",
       "payload": "overlay/desktop-native/internal/app/hud_state.go",
       "base": null,
-      "after": "a6fbdc7a0935571830adf4842acaf4f571de4817afcc1119c3d5d04cbe10c556",
-      "main": "new",
-      "mainSha": null
+      "after": "76a02f80d244bde1c884d0398147e83e17301c2294c726eb0aedbc74cb25f49f"
     },
     {
       "path": "desktop-native/internal/app/hud_working_test.go",
       "payload": "overlay/desktop-native/internal/app/hud_working_test.go",
       "base": null,
-      "after": "fc86671cf50432268a707be32280428f045f49963715388dfbc36edada85d18d",
-      "main": "new",
-      "mainSha": null
+      "after": "fc86671cf50432268a707be32280428f045f49963715388dfbc36edada85d18d"
     },
     {
       "path": "desktop-native/internal/app/lg_barracks.go",
       "payload": "patches/desktop-native/internal/app/lg_barracks.go.patch",
       "base": "1ba3298c46e16ec3b1ddcd9e924b11525b516862710e2a5c49552a5e131a8ff4",
-      "after": "3f27fbbe8f8af28216d135e49d1c7fe2c2dfbb0399c403ed255c1785611fc5e2",
-      "main": "clean",
-      "mainSha": "90c53e749e149380503d3dac9f4a7c58e83590e7b08d2366c5d38aeb895728ee"
+      "after": "3f27fbbe8f8af28216d135e49d1c7fe2c2dfbb0399c403ed255c1785611fc5e2"
     },
     {
       "path": "desktop-native/internal/app/lg_duties.go",
       "payload": "overlay/desktop-native/internal/app/lg_duties.go",
       "base": null,
-      "after": "534681806f09a3400562974163beef33f872fa0cb86a25eba780e68274a133d3",
-      "main": "new",
-      "mainSha": null
+      "after": "534681806f09a3400562974163beef33f872fa0cb86a25eba780e68274a133d3"
     },
     {
       "path": "desktop-native/internal/app/lg_page.go",
       "payload": "patches/desktop-native/internal/app/lg_page.go.patch",
       "base": "5f84043a5450b155263e1fe748a82c131816033fe67a0acef8a9561f4bbd4a1d",
-      "after": "eb6a5850bebd9baf5598e6b3fccec097f68ef3acfbfdd275fca00eff6a61fcf5",
-      "main": "clean",
-      "mainSha": "8e9d0f591aabc0c2e2771014d8893983ceb7d183ed549f1269ff12e0c494e0af"
+      "after": "eb6a5850bebd9baf5598e6b3fccec097f68ef3acfbfdd275fca00eff6a61fcf5"
     },
     {
       "path": "desktop-native/internal/app/live_meter_test.go",
       "payload": "overlay/desktop-native/internal/app/live_meter_test.go",
       "base": null,
-      "after": "582188bd7aa85e08cac731f75374c7d26d10f6e5ae56deac1f69bdff553ba0bc",
-      "main": "new",
-      "mainSha": null
+      "after": "32afed4d70dd9eb2b353b1ad5aadfeced682f6a900c25126d75f1a87ed7f76ed"
     },
     {
       "path": "desktop-native/internal/app/mainpane.go",
       "payload": "patches/desktop-native/internal/app/mainpane.go.patch",
       "base": "05297bc7a89eceaa51de630103a833588037fa599cc9af505ec591290dfd78a1",
-      "after": "1ea2a16bc9e8b1d8a8c7bf4e9c3281c04b09c6673006c75d4fc3e53e71e85bb5",
-      "main": "clean",
-      "mainSha": "46a6a418d036f8fd43bc4689d03bbbd896ea7d1f6619d7aaed83533a34c1c7c3"
+      "after": "c1de5c562abfe867c74700af204b06023096c0f1118b60a3ea4a7203e9730dd3"
     },
     {
       "path": "desktop-native/internal/app/menus_tray.go",
       "payload": "patches/desktop-native/internal/app/menus_tray.go.patch",
       "base": "6d94487fc27a74f7273d81aa93a0cc9bee1cd9dc07cad35d4d93d1d40ad0f720",
-      "after": "e112e6a58c05865909427707a23a84b29d653d5457f5ac38d576ee1a3eb0a963",
-      "main": "clean",
-      "mainSha": "9a4694c0a35eb8ea61fa071abefc93a7ba2e9a17ad8e631416f1dfc627e2627a"
+      "after": "e112e6a58c05865909427707a23a84b29d653d5457f5ac38d576ee1a3eb0a963"
     },
     {
       "path": "desktop-native/internal/app/messages_edit.go",
       "payload": "patches/desktop-native/internal/app/messages_edit.go.patch",
       "base": "8d9819c1259ae2dbb76466a5277e192c6dca5f7730938a43e1b95e8ae51022a5",
-      "after": "262fe429cc21da4cb9452d1caf83a00869f320dcad778d5792dc49c33e7ad043",
-      "main": "clean",
-      "mainSha": "df17cc9beb41479b75926fdc56e496090ecac1ac916b546efe24c4578e9bd18f"
+      "after": "262fe429cc21da4cb9452d1caf83a00869f320dcad778d5792dc49c33e7ad043"
     },
     {
       "path": "desktop-native/internal/app/messages_markdown.go",
       "payload": "patches/desktop-native/internal/app/messages_markdown.go.patch",
       "base": "75db1c25edaf6804e9d3e3b3dd10b55c3bd31faf65a0ae44cc88dbd2ea5d58d1",
-      "after": "0888e3a134d39a46c5b759faf1769dcd2e6c29c6a16d604295aa4f53d06dbd31",
-      "main": "same",
-      "mainSha": "75db1c25edaf6804e9d3e3b3dd10b55c3bd31faf65a0ae44cc88dbd2ea5d58d1"
+      "after": "0888e3a134d39a46c5b759faf1769dcd2e6c29c6a16d604295aa4f53d06dbd31"
     },
     {
       "path": "desktop-native/internal/app/messages_row.go",
       "payload": "patches/desktop-native/internal/app/messages_row.go.patch",
       "base": "28402d3871cf4085c03f3d5ae6c70bdb673807627c34c8f4f237568e880a232d",
-      "after": "4a41c394280142b88766b1fc7e3f01b9bc43e66e8b41c5a72dd31f32ff04c763",
-      "main": "same",
-      "mainSha": "28402d3871cf4085c03f3d5ae6c70bdb673807627c34c8f4f237568e880a232d"
+      "after": "4a41c394280142b88766b1fc7e3f01b9bc43e66e8b41c5a72dd31f32ff04c763"
     },
     {
       "path": "desktop-native/internal/app/msg_classic_prose.go",
       "payload": "patches/desktop-native/internal/app/msg_classic_prose.go.patch",
       "base": "68e433d52a1b6a66aa0c08df0c5cad7e63b1f31ccba9dda77febf1339611a86a",
-      "after": "4fdce6e7d23e3258ab1f618a2fc31e15a1be1103ccd936e9400f542a5b38f33c",
-      "main": "same",
-      "mainSha": "68e433d52a1b6a66aa0c08df0c5cad7e63b1f31ccba9dda77febf1339611a86a"
+      "after": "3b6718aeb6f4f19b4a0074321dc0ddb0850458842aa9ad106f78a450a058ef4c"
     },
     {
       "path": "desktop-native/internal/app/mz_user.go",
       "payload": "patches/desktop-native/internal/app/mz_user.go.patch",
       "base": "578bae61fc149a4794ecba28862003aab8a7afa8b5a25aa44ec836cf38724b6e",
-      "after": "924083d4936201847a3833d60aeb92cd898d2a903803cafeacdef2efa16fbb53",
-      "main": "clean",
-      "mainSha": "4e500f14431b7857c2be9527ec0f032273900c2bdb50faa3bb7af8e74b62d84a"
+      "after": "924083d4936201847a3833d60aeb92cd898d2a903803cafeacdef2efa16fbb53"
+    },
+    {
+      "path": "desktop-native/internal/app/p3_animclock.go",
+      "payload": "patches/desktop-native/internal/app/p3_animclock.go.patch",
+      "base": "f769438df6d7a5ecce347a1a6c7a6d312ac32f8d59236e32ee7b35de6bb1e69b",
+      "after": "097aa421c76628a0fc8e66e1955f74fe5c9b65f612d9e8e3ee1a4a629455e2cb"
     },
     {
       "path": "desktop-native/internal/app/pane_chrome.go",
       "payload": "patches/desktop-native/internal/app/pane_chrome.go.patch",
       "base": "f28f2736685cbaf272fe1245eb5d7792cad2f414f18f19417378692e4f4f471c",
-      "after": "7d5b3fb912700db81798de2a5c9e18d0f110598c06f0ed11e2d653bf49d0f78d",
-      "main": "same",
-      "mainSha": "f28f2736685cbaf272fe1245eb5d7792cad2f414f18f19417378692e4f4f471c"
+      "after": "7d5b3fb912700db81798de2a5c9e18d0f110598c06f0ed11e2d653bf49d0f78d"
+    },
+    {
+      "path": "desktop-native/internal/app/qw_nt_panel.go",
+      "payload": "patches/desktop-native/internal/app/qw_nt_panel.go.patch",
+      "base": "807d24743a7178742f74c77aaa8679e8bc24a8e1deba7d32a57c5c0268bf8965",
+      "after": "0ff189ab0f52eccf08d44932502e9a4856d85dc0eedff742b5b94d988e21f13f"
     },
     {
       "path": "desktop-native/internal/app/qw_pl_statusbar.go",
       "payload": "patches/desktop-native/internal/app/qw_pl_statusbar.go.patch",
       "base": "94514d8d5597d634466f26e843ee5f923b728105aff5b63c5723c53340221ec6",
-      "after": "f4a59c3bb576da78441f474d9a9b099ee33309507d5c22d3f68cb399cff30b87",
-      "main": "same",
-      "mainSha": "94514d8d5597d634466f26e843ee5f923b728105aff5b63c5723c53340221ec6"
+      "after": "1946648e014ecd6b6e99b0708058659115cd2502c12c56e9429cc425ba4a9932"
     },
     {
       "path": "desktop-native/internal/app/r417_test.go",
       "payload": "overlay/desktop-native/internal/app/r417_test.go",
       "base": null,
-      "after": "0401b457ff525c14d1c4fc361e376f056848ca782f1fcd0b5dce41252c3b35fe",
-      "main": "new",
-      "mainSha": null
+      "after": "0401b457ff525c14d1c4fc361e376f056848ca782f1fcd0b5dce41252c3b35fe"
+    },
+    {
+      "path": "desktop-native/internal/app/settings_computeruse.go",
+      "payload": "patches/desktop-native/internal/app/settings_computeruse.go.patch",
+      "base": "e9ae6dbc7029e6581fc9923a377a273fc90fe9a09455ba997027e9c0fbe19044",
+      "after": "e5142ba85a642c617af54cf78a7ee9f863c9c41aa14e9e0f37fde5dad19fcf5a"
+    },
+    {
+      "path": "desktop-native/internal/app/settings_permissions_darwin.go",
+      "payload": "patches/desktop-native/internal/app/settings_permissions_darwin.go.patch",
+      "base": "1b294d708a0d07d889bd52dec6bba69017afcbdfa2330b3c5f32b8ced9eeddf9",
+      "after": "db04125ddab13ffc51f944c947500173eb5f908223c0dddcc6849c23ac1b8af0"
     },
     {
       "path": "desktop-native/internal/app/settings_ui.go",
       "payload": "patches/desktop-native/internal/app/settings_ui.go.patch",
       "base": "b9ff8bdc2c5f580457f71056f1fe572370b2b29fac611a75106b1deaae7c439f",
-      "after": "1fb6824c3d6d8e6208fe4032f9e7438b92978d0344c20f999f10d3829790a86e",
-      "main": "clean",
-      "mainSha": "444fd5a1cee47f87bb7fb4efe4a7be9e88d716db4b44f9ec31dce01a24511b2d"
+      "after": "1fb6824c3d6d8e6208fe4032f9e7438b92978d0344c20f999f10d3829790a86e"
     },
     {
       "path": "desktop-native/internal/app/settings_ui_apply.go",
       "payload": "patches/desktop-native/internal/app/settings_ui_apply.go.patch",
       "base": "7de7f5fada0f2eca30ea1cd8ef3bff7d0199f4c863d7c56c9f3fd152f9286f23",
-      "after": "2a3bfd3553e0359e4b562db544d88f1dce0e77fab65d1d75c4a4c531470e6e92",
-      "main": "same",
-      "mainSha": "7de7f5fada0f2eca30ea1cd8ef3bff7d0199f4c863d7c56c9f3fd152f9286f23"
+      "after": "2a3bfd3553e0359e4b562db544d88f1dce0e77fab65d1d75c4a4c531470e6e92"
+    },
+    {
+      "path": "desktop-native/internal/app/sf_frames.go",
+      "payload": "patches/desktop-native/internal/app/sf_frames.go.patch",
+      "base": "00340eae0aab681d381c179abac69bb32a5053a0cdbfe28170ab71e5117c9d29",
+      "after": "ea737c2affdc3209630a4bf7480f66a86c307fbb4196344770e713a78347ddb3"
     },
     {
       "path": "desktop-native/internal/app/sidebar.go",
       "payload": "patches/desktop-native/internal/app/sidebar.go.patch",
       "base": "721ed516e727933da514927d125edeca795a01bded94430af7d2480f97fe46d1",
-      "after": "cf09a6c87832fa81954e6a8cfe5bc555671a00d5813a567c713ced206677becc",
-      "main": "clean",
-      "mainSha": "002c54501ae269efbc73961108f2b365b1e5f951a5b3ca5af7e2cb53fc5ef67a"
+      "after": "cf09a6c87832fa81954e6a8cfe5bc555671a00d5813a567c713ced206677becc"
+    },
+    {
+      "path": "desktop-native/internal/app/sl_screen_darwin.go",
+      "payload": "patches/desktop-native/internal/app/sl_screen_darwin.go.patch",
+      "base": "32beee671774f2bb3e5a32bdc453480984e1cd9be4e6f59f4031306bca0504dd",
+      "after": "b6251f34020c9723be0bd6a2b7e4b0f7f6b0c5c621f889806c1ec3233c5dc6a9"
     },
     {
       "path": "desktop-native/internal/app/src_overlays.go",
       "payload": "patches/desktop-native/internal/app/src_overlays.go.patch",
       "base": "867c0a12342aea80a8151d1ce7707b0cec59e63342d117eb122a6d020de713b0",
-      "after": "7d15d56b36969d4873178b7ad9b8e3b7e79dc1d111ca15cbbb9f1a85863738b8",
-      "main": "same",
-      "mainSha": "867c0a12342aea80a8151d1ce7707b0cec59e63342d117eb122a6d020de713b0"
+      "after": "7d15d56b36969d4873178b7ad9b8e3b7e79dc1d111ca15cbbb9f1a85863738b8"
     },
     {
       "path": "desktop-native/internal/app/src_overlays_test.go",
       "payload": "overlay/desktop-native/internal/app/src_overlays_test.go",
       "base": null,
-      "after": "8b4f0a3196f1243222f2e780a234f1ff0c9fd8fc0a5711a622e07bb7dc1b397e",
-      "main": "new",
-      "mainSha": null
+      "after": "8b4f0a3196f1243222f2e780a234f1ff0c9fd8fc0a5711a622e07bb7dc1b397e"
     },
     {
       "path": "desktop-native/internal/app/ux21_focusback_test.go",
       "payload": "patches/desktop-native/internal/app/ux21_focusback_test.go.patch",
       "base": "15e84e36086d08e5785eff1d42ecd1220252a38077871ea791b4b13e18c2efff",
-      "after": "506c2ebf60e3b8338dbaf3f050ac90bf7e12d16239f974e1a08afa518739d449",
-      "main": "same",
-      "mainSha": "15e84e36086d08e5785eff1d42ecd1220252a38077871ea791b4b13e18c2efff"
+      "after": "506c2ebf60e3b8338dbaf3f050ac90bf7e12d16239f974e1a08afa518739d449"
     },
     {
       "path": "desktop-native/internal/app/ux21_rowfocus.go",
       "payload": "patches/desktop-native/internal/app/ux21_rowfocus.go.patch",
       "base": "883cdf8dfbc17d5e34dbac41f0b964276ad08441f989f94bf85bbef2f87eac07",
-      "after": "76756ed83459a6cad8272cd137dc5540a08f8648e4f348e274f70d02e5873dba",
-      "main": "same",
-      "mainSha": "883cdf8dfbc17d5e34dbac41f0b964276ad08441f989f94bf85bbef2f87eac07"
+      "after": "76756ed83459a6cad8272cd137dc5540a08f8648e4f348e274f70d02e5873dba"
     },
     {
       "path": "desktop-native/internal/app/view.go",
       "payload": "patches/desktop-native/internal/app/view.go.patch",
       "base": "da5861ddd239949396dbcc6fa2b73731db93c4ff95fffb420244a09afa2ba261",
-      "after": "a0180755cf8d6a8fb4c2933647d50d0e5c1331226956658c5c2113d842dfdd46",
-      "main": "clean",
-      "mainSha": "28abac6ea705e97d4f7d83a29e04dddc139db81bdd0c663d7866e89d5beaa035"
+      "after": "a0180755cf8d6a8fb4c2933647d50d0e5c1331226956658c5c2113d842dfdd46"
     },
     {
       "path": "desktop-native/internal/app/w5_codeblock.go",
       "payload": "patches/desktop-native/internal/app/w5_codeblock.go.patch",
       "base": "a66459fa4919b671b7a4c9f0bd2c65e14e07638d9d1c1f5dd72aab29d4de7691",
-      "after": "1facba5c84f26660ae3fefdfbc066f14a072f86b144365825381e5f433eb9518",
-      "main": "same",
-      "mainSha": "a66459fa4919b671b7a4c9f0bd2c65e14e07638d9d1c1f5dd72aab29d4de7691"
+      "after": "1facba5c84f26660ae3fefdfbc066f14a072f86b144365825381e5f433eb9518"
+    },
+    {
+      "path": "desktop-native/internal/daemon/daemon.go",
+      "payload": "patches/desktop-native/internal/daemon/daemon.go.patch",
+      "base": "3bd08b031f86162f5e99f6f4b150315e0c862d4bcfb3df0e08eb9633bf067691",
+      "after": "36e5dfd1fbfea8b082acac4d11d9c8a489efa863139f56c8d389a697cd1be35e"
+    },
+    {
+      "path": "desktop-native/internal/daemon/daemon_darwin.go",
+      "payload": "patches/desktop-native/internal/daemon/daemon_darwin.go.patch",
+      "base": "dd54a87ed453c9aac66c04ab6739f8e113181cffdb645cd89c716ea281cfdbd9",
+      "after": "e7499cdfaef8fad7232b5ceaedea10dfbe202816518cf930dd4305b9d30ae4ef"
+    },
+    {
+      "path": "desktop-native/internal/herdr/sl_sck_darwin.go",
+      "payload": "patches/desktop-native/internal/herdr/sl_sck_darwin.go.patch",
+      "base": "8b02d7c0831bb78d2a768efe1ca3276dede079e09341047064cbe2745977d21b",
+      "after": "2fcf2c011aa806c22e8cd8459cfb1eacd38f393f3a0ea40d036a2450094a2a18"
+    },
+    {
+      "path": "desktop-native/internal/herdr/sl_streamcheck_darwin.go",
+      "payload": "patches/desktop-native/internal/herdr/sl_streamcheck_darwin.go.patch",
+      "base": "4b83c2195c547357cdc51f26a6086f345ddc36e0f72680c51b4abaeb7ef05b61",
+      "after": "2bb6282b483b645b80b61e8f1f4e9b59e9029035cc35c61f9c36bebbb7ed48c4"
     },
     {
       "path": "desktop-native/internal/hud/hud.go",
       "payload": "overlay/desktop-native/internal/hud/hud.go",
       "base": null,
-      "after": "aadafc72edaf661658cc1dd334b8f1396a18343a90c6e2bd44611b98264092fe",
-      "main": "new",
-      "mainSha": null
+      "after": "aadafc72edaf661658cc1dd334b8f1396a18343a90c6e2bd44611b98264092fe"
     },
     {
       "path": "desktop-native/internal/hud/hud_test.go",
       "payload": "overlay/desktop-native/internal/hud/hud_test.go",
       "base": null,
-      "after": "30476011ca4c6026d0ff8683cbdd5857ff0c27191dd6dbf005e269369500635f",
-      "main": "new",
-      "mainSha": null
+      "after": "30476011ca4c6026d0ff8683cbdd5857ff0c27191dd6dbf005e269369500635f"
     },
     {
       "path": "desktop-native/internal/hud/macos_darwin.go",
       "payload": "overlay/desktop-native/internal/hud/macos_darwin.go",
       "base": null,
-      "after": "a1753b70afd87c66328ac551e0adfe563e84983b7993c5297c715d8b4c62c0bd",
-      "main": "new",
-      "mainSha": null
+      "after": "a1753b70afd87c66328ac551e0adfe563e84983b7993c5297c715d8b4c62c0bd"
     },
     {
       "path": "desktop-native/internal/hud/macos_other.go",
       "payload": "overlay/desktop-native/internal/hud/macos_other.go",
       "base": null,
-      "after": "9092b06c5e6da4ce676ce83583e7cd6d8cfb2ea4812bbed43f474bd628b5c1f5",
-      "main": "new",
-      "mainSha": null
+      "after": "9092b06c5e6da4ce676ce83583e7cd6d8cfb2ea4812bbed43f474bd628b5c1f5"
     },
     {
       "path": "desktop-native/internal/hud/security.go",
       "payload": "overlay/desktop-native/internal/hud/security.go",
       "base": null,
-      "after": "b7f38452b73d07c81025236f596d9f313a71a1f79a2dbda9732a8f041ce5ced6",
-      "main": "new",
-      "mainSha": null
+      "after": "b7f38452b73d07c81025236f596d9f313a71a1f79a2dbda9732a8f041ce5ced6"
     },
     {
       "path": "desktop-native/internal/hud/takeover.go",
       "payload": "overlay/desktop-native/internal/hud/takeover.go",
       "base": null,
-      "after": "bedd1d2be488eb99735fdf73a06d1df0b121044ab775c0412ebcf2d09fae06ab",
-      "main": "new",
-      "mainSha": null
+      "after": "bedd1d2be488eb99735fdf73a06d1df0b121044ab775c0412ebcf2d09fae06ab"
     },
     {
       "path": "desktop-native/internal/hud/types.go",
       "payload": "overlay/desktop-native/internal/hud/types.go",
       "base": null,
-      "after": "253eb823451c7a6ac5656c2367bf2b646e4bcbcd5a500e1422bf0d1cc0fd359f",
-      "main": "new",
-      "mainSha": null
+      "after": "253eb823451c7a6ac5656c2367bf2b646e4bcbcd5a500e1422bf0d1cc0fd359f"
+    },
+    {
+      "path": "desktop-native/internal/nupdate/ad1_admin.go",
+      "payload": "patches/desktop-native/internal/nupdate/ad1_admin.go.patch",
+      "base": "04e61f8372968dd0cc147b6cb47d59d7ff2d710aa27362fd618b0c42c02944a0",
+      "after": "249a968fe6f3aa5d5f8afd3b55a5cb815652c5890ee1ba906765e12c5da51030"
+    },
+    {
+      "path": "desktop-native/internal/nupdate/ad1_admin_test.go",
+      "payload": "patches/desktop-native/internal/nupdate/ad1_admin_test.go.patch",
+      "base": "cafe3af08e3e30162b6b1bc0714eac26a92f948ac5ab8de54a6d19d6ad477a74",
+      "after": "1177a1d8ac98549f6fda6023a8fa6657688fd0bd2dec02a45af3e7ac4c52e9ed"
+    },
+    {
+      "path": "desktop-native/internal/nupdate/perf_test.go",
+      "payload": "overlay/desktop-native/internal/nupdate/perf_test.go",
+      "base": null,
+      "after": "aec5de03fc3a76b34b0eaf923d0eb9b962b6f74189d0351d0000c190d7e6fdd9"
+    },
+    {
+      "path": "desktop-native/internal/nupdate/update.go",
+      "payload": "patches/desktop-native/internal/nupdate/update.go.patch",
+      "base": "120a56a4503e4b8e14264ae2bbb4ef844a333405cf8d21c53ed5491b9fa197b2",
+      "after": "0dc464d98c75cfc6fbbfe12b750d07aa8f925d672a17b5b6f774980d59f6461d"
+    },
+    {
+      "path": "desktop-native/internal/sidecar/fa6_claim.go",
+      "payload": "patches/desktop-native/internal/sidecar/fa6_claim.go.patch",
+      "base": "e6d5a0fa4ef0aaa71063114dc62b486d5ea00549b5a14aa4b2670f0422bde2b1",
+      "after": "6ed78f18ae7ae1042c89e8cbebcae56b25502ceb286faa88953963736003efa7"
     },
     {
       "path": "desktop-native/main.go",
       "payload": "patches/desktop-native/main.go.patch",
       "base": "fb4d6a6c271bed2d635eab336576c1d2c3d99f63a0dae070d5691036f8a928f5",
-      "after": "7091c3392a73f200bc681bb05195b8700a1e63307c2dd5027d6c83870d6cc3dc",
-      "main": "clean",
-      "mainSha": "d51bddbf0e7214ff1b68ab60c71032c848d13bc0354dc7592ec45169e1ba6c11"
+      "after": "7091c3392a73f200bc681bb05195b8700a1e63307c2dd5027d6c83870d6cc3dc"
     },
     {
       "path": "desktop-native/third_party/mygo/internal/darwin/app.go",
       "payload": "patches/desktop-native/third_party/mygo/internal/darwin/app.go.patch",
       "base": "d3c8c30bc93d4bf939d63b3da254a24e60bdda22541db48ef10bb9a92cfbe60b",
-      "after": "9a65d2f23890ce4c41800df6971c8dcf369d1e9f023de134503ec0b2fceb5917",
-      "main": "same",
-      "mainSha": "d3c8c30bc93d4bf939d63b3da254a24e60bdda22541db48ef10bb9a92cfbe60b"
+      "after": "9a65d2f23890ce4c41800df6971c8dcf369d1e9f023de134503ec0b2fceb5917"
+    },
+    {
+      "path": "desktop-native/third_party/mygo/internal/darwin/login.go",
+      "payload": "patches/desktop-native/third_party/mygo/internal/darwin/login.go.patch",
+      "base": "8cc9d136f5505865c2d9f899a9d8ee9f0e6ea656b81b86c40b3ffe366ee7ed7d",
+      "after": "529c815c018baf725f1986052efa0f32ab84e03a4bb3e6398ca4401daad4f2f5"
+    },
+    {
+      "path": "desktop-native/third_party/mygo/internal/darwin/webview.go",
+      "payload": "patches/desktop-native/third_party/mygo/internal/darwin/webview.go.patch",
+      "base": "cb09b9ae37cd1d855c0fedac07b5fbfb200a8504c896171a759946926fc909fd",
+      "after": "fb4cf9e5336c98a655e338af19f79e74a42211d2e3e75302c72517076007cee1"
+    },
+    {
+      "path": "desktop-native/third_party/mygo/webview.go",
+      "payload": "patches/desktop-native/third_party/mygo/webview.go.patch",
+      "base": "a968f41fb6d8e70f5390a7559388d8092cc6547172f710efa1d46e8509bd5c08",
+      "after": "b7b2caf558856dda4701aab0d7993e86043f01b5a0cbcf4e48e99492c6da76c8"
+    },
+    {
+      "path": "desktop-native/third_party/mygo/window.go",
+      "payload": "patches/desktop-native/third_party/mygo/window.go.patch",
+      "base": "b0ad5164ebf30dc738fd0f674ce41c725c7aabe69d687d68f20b1f4534fe51f0",
+      "after": "1342efcc0534e58e8a80601e5064e55ec86355c7d02430c3ec5cecdb9188e332"
+    },
+    {
+      "path": "electron/acp-session-manager.ts",
+      "payload": "patches/electron/acp-session-manager.ts.patch",
+      "base": "71884755529300451aeac7564a2b964c1d01597c9b18031490c75ab2380cf339",
+      "after": "251219a2c0a2e25cd61abc73a4e29d00809ec0abbe0b3c84691243acb107524b"
     },
     {
       "path": "electron/chat-turn-context.ts",
       "payload": "patches/electron/chat-turn-context.ts.patch",
       "base": "235034a39a00396746c58ebe426fd3faf0ddd1ab53f5d72daaaf2344af96bba7",
-      "after": "316221df5c9a60ec97fa1d7c4fc5777a720a528413a0b4a5d57cd7c7d81a8921",
-      "main": "clean",
-      "mainSha": "45577a2a7f87d2504242732bdb0175153035071c93cb2b8f2356c8a16e0a22af"
+      "after": "316221df5c9a60ec97fa1d7c4fc5777a720a528413a0b4a5d57cd7c7d81a8921"
+    },
+    {
+      "path": "electron/claude-subscription-service.ts",
+      "payload": "patches/electron/claude-subscription-service.ts.patch",
+      "base": "c316805bcc5c2ffead3f1ae364f0e1c63fc426a5eb46df5c91e30382abbf0553",
+      "after": "8fcd9bae3c42b68322340040276b10855e4e278f6d8902fbdcc0e8d3f0d9edc6"
+    },
+    {
+      "path": "electron/headless/electron-shim.ts",
+      "payload": "patches/electron/headless/electron-shim.ts.patch",
+      "base": "25919d2de833827a75d5879537924e38d14ff1963ca65a4390830a6c1f118bff",
+      "after": "c729e6a858ce1393903b2861b0579daaea988758d4ca664d07e4736ee83df214"
+    },
+    {
+      "path": "electron/lan-direct-server.ts",
+      "payload": "patches/electron/lan-direct-server.ts.patch",
+      "base": "7998b736c93f5ab2e092feb06b49784082e53da94e171cb47fd94899c31abef1",
+      "after": "439c60a2b36cc2a379d1e68e9b449a95688966f576bcacafe18dac18cb26b878"
     },
     {
       "path": "electron/lead/lead.ts",
       "payload": "patches/electron/lead/lead.ts.patch",
       "base": "711014452640667d146b90f336de85aa77c3ed97f3c005940b497e8ff4db9ffd",
-      "after": "4d740ead5a4b0082bcc0ca50d2972fdf6f372bb6f7f6870ae94e6a72e1e354cf",
-      "main": "clean",
-      "mainSha": "5d4f155f242bb4e3aa50505cd59292ad01dedb3b75c7b181fd8710ddf9096067"
+      "after": "4d740ead5a4b0082bcc0ca50d2972fdf6f372bb6f7f6870ae94e6a72e1e354cf"
+    },
+    {
+      "path": "electron/mcp-servers/computer-use.ts",
+      "payload": "patches/electron/mcp-servers/computer-use.ts.patch",
+      "base": "3cf9f1459e3860fceb36b78c5e9aa727de9f9a5abc80474158ba26f7da964120",
+      "after": "42b15521f376cb2ac623bb30d5b7881faaa1563ece3b5741a5cb2cea12341d4a"
+    },
+    {
+      "path": "electron/mobile-relay-client.ts",
+      "payload": "patches/electron/mobile-relay-client.ts.patch",
+      "base": "e8924b1a8f06baec27fe79e2308e56d402870ed0aeb827c836dd130dff48bd48",
+      "after": "f0d99d54c848deaf0651874259103bc3f19f24447c2ee953f04125834fb95f73"
+    },
+    {
+      "path": "electron/phone-screen-access.test.ts",
+      "payload": "overlay/electron/phone-screen-access.test.ts",
+      "base": null,
+      "after": "129ea82f322467980a41ab887759c5fecaf830fd72e0f842a34e961763817cd5"
+    },
+    {
+      "path": "electron/phone-screen-access.ts",
+      "payload": "overlay/electron/phone-screen-access.ts",
+      "base": null,
+      "after": "4618440728f19bee82064eb7d18703432b68a763081320b99511575126405727"
+    },
+    {
+      "path": "electron/pip/pipFrameSources.ts",
+      "payload": "patches/electron/pip/pipFrameSources.ts.patch",
+      "base": "e555c2a0befb03e4715b8fe17af5eccd3674cb568a5c09624394e288b9515d6e",
+      "after": "68b1882adb8e8b429fd7fc7918fadb098070ba3e384ee9ae392cf9907c9a45a2"
     },
     {
       "path": "electron/plugins/context.ts",
       "payload": "patches/electron/plugins/context.ts.patch",
       "base": "4f0468745b799464d80f9381c31149491e92cdf17d5db47964bbd96a46b72eb5",
-      "after": "5b9a1540d43dd8ece44d27b57a4432f54ed6ed370b225f37ba370483fb3756e5",
-      "main": "same",
-      "mainSha": "4f0468745b799464d80f9381c31149491e92cdf17d5db47964bbd96a46b72eb5"
+      "after": "5b9a1540d43dd8ece44d27b57a4432f54ed6ed370b225f37ba370483fb3756e5"
     },
     {
       "path": "electron/plugins/hooks.ts",
       "payload": "patches/electron/plugins/hooks.ts.patch",
       "base": "0bc4e62794b6ac1c0aededc9f7d9a383a5a621d85b4c4a55f896b6393ee62bca",
-      "after": "8caafdcfca42fde52c3a76f8ac94ad11e4ba66d93e5ab05972553061fe3f455f",
-      "main": "same",
-      "mainSha": "0bc4e62794b6ac1c0aededc9f7d9a383a5a621d85b4c4a55f896b6393ee62bca"
+      "after": "8caafdcfca42fde52c3a76f8ac94ad11e4ba66d93e5ab05972553061fe3f455f"
     },
     {
       "path": "electron/plugins/hudLeadSnapshot.ts",
       "payload": "overlay/electron/plugins/hudLeadSnapshot.ts",
       "base": null,
-      "after": "a95f6a1ce032ed65fda9e8eaa7f9fd5ca0bba08a687989895ec5d6d8ea6ca59b",
-      "main": "new",
-      "mainSha": null
+      "after": "a95f6a1ce032ed65fda9e8eaa7f9fd5ca0bba08a687989895ec5d6d8ea6ca59b"
     },
     {
       "path": "electron/plugins/hudLiveUsage.ts",
       "payload": "overlay/electron/plugins/hudLiveUsage.ts",
       "base": null,
-      "after": "3fded4cb8a7ef0a6935cb32bc808ef764ff718fb736a7019e363e833435ef35b",
-      "main": "new",
-      "mainSha": null
+      "after": "3fded4cb8a7ef0a6935cb32bc808ef764ff718fb736a7019e363e833435ef35b"
     },
     {
       "path": "electron/plugins/isolation.ts",
       "payload": "patches/electron/plugins/isolation.ts.patch",
       "base": "2f64f334261991f3909c6e34abbe07ddbed3161265fd96e53e512628540a47b2",
-      "after": "edb001414d129a9cfcab0c811da2e43c907db75ccfa990d2cebf878ed2cfcfd4",
-      "main": "same",
-      "mainSha": "2f64f334261991f3909c6e34abbe07ddbed3161265fd96e53e512628540a47b2"
+      "after": "edb001414d129a9cfcab0c811da2e43c907db75ccfa990d2cebf878ed2cfcfd4"
+    },
+    {
+      "path": "electron/plugins/perf-lightweight.test.ts",
+      "payload": "overlay/electron/plugins/perf-lightweight.test.ts",
+      "base": null,
+      "after": "4e44fc581091b37e4d8fc1a7030d1edd6b346926d39f9d1fa9bafddf582ffcb4"
     },
     {
       "path": "electron/plugins/pluginManager.ts",
       "payload": "patches/electron/plugins/pluginManager.ts.patch",
       "base": "24869136b7d9e6d3165fef9a26590c009582a5ab887819fae6c24a8e016fb3c2",
-      "after": "46bda5b89b8b377cf53c90403465686605b6f6c0575c14b422a5e98f18abab16",
-      "main": "clean",
-      "mainSha": "2a0e36beb809de85ffa189c652d803079688aed420f48142b800de3b3c921c8d"
+      "after": "46bda5b89b8b377cf53c90403465686605b6f6c0575c14b422a5e98f18abab16"
+    },
+    {
+      "path": "electron/plugins/statusBarManager.ts",
+      "payload": "patches/electron/plugins/statusBarManager.ts.patch",
+      "base": "0450d5ec87545d640148bd5c4d4f81afd87d24895f88b1ad51b96b7f64654597",
+      "after": "dba0d1a07a1355249baaac282db17f62153c26dbfed3758e63ebf80ffe2085aa"
     },
     {
       "path": "electron/plugins/user-commit.test.ts",
       "payload": "overlay/electron/plugins/user-commit.test.ts",
       "base": null,
-      "after": "d6a66515ee71a643757e6a7dc61a9b7bbf07912f36b539904f56649809b58513",
-      "main": "new",
-      "mainSha": null
+      "after": "d6a66515ee71a643757e6a7dc61a9b7bbf07912f36b539904f56649809b58513"
     },
     {
       "path": "electron/plugins/user-commit.ts",
       "payload": "overlay/electron/plugins/user-commit.ts",
       "base": null,
-      "after": "d01dd2faa30b54623523accfb72470de957633d93ef2bfbe065e09472a8e85de",
-      "main": "new",
-      "mainSha": null
+      "after": "d01dd2faa30b54623523accfb72470de957633d93ef2bfbe065e09472a8e85de"
+    },
+    {
+      "path": "electron/relay-e2e-responder.ts",
+      "payload": "patches/electron/relay-e2e-responder.ts.patch",
+      "base": "a459504c356fd45bde041afbb69298df2d01e9edbc8e8ace89a6f969f3546f31",
+      "after": "be2a302cb49b7d2a9d94a9406f0e38c86d6bf60744320f91554665c0b04f77d8"
+    },
+    {
+      "path": "electron/screen-live-mac-unlock.test.ts",
+      "payload": "patches/electron/screen-live-mac-unlock.test.ts.patch",
+      "base": "cd912a3bff31f5e3c716523f80293a9cc23480e4fe41f5cb2f1835097a8da249",
+      "after": "1b551147f5349596b549fe338b77c661d49d02d98e14b8181b814f74c4693727"
+    },
+    {
+      "path": "electron/screen-live-phone-display.test.ts",
+      "payload": "patches/electron/screen-live-phone-display.test.ts.patch",
+      "base": "084bcd3b5795a96497d8daf3a04ba702a630fcd96edcd5c26eb922b3e6adeb12",
+      "after": "c003c1c56852143acdb6575aafeeaf31be99f6ef55213965e80875539a51c1fa"
+    },
+    {
+      "path": "electron/screen-live-window-mode.test.ts",
+      "payload": "patches/electron/screen-live-window-mode.test.ts.patch",
+      "base": "b299709e089693759e16ff8e50192160a76c52a2c7e616a172fac55cae10ec2a",
+      "after": "2b05e8f2c1fc6ceb37a289333629c2b18b4399750bad41dd4a5a7864dc4d796b"
+    },
+    {
+      "path": "electron/screen-live.ts",
+      "payload": "patches/electron/screen-live.ts.patch",
+      "base": "12b0eabd70f5b640a71a2c0007c19e605541158ac23de60dba261c4c55a4e436",
+      "after": "2f25f8c2de19bce23bec51844adba9ab0652273ae1e4c73f5f04035972717435"
     },
     {
       "path": "electron/server.ts",
       "payload": "patches/electron/server.ts.patch",
       "base": "6c5f0ca41057e5d8fe9a17251d7f906c5c36adf2cc68def4b48c5ae2a87e62de",
-      "after": "9f9742fdf776e0b410cd7db6104c64c8076e54912eb5a914dcb558d620289884",
-      "main": "clean",
-      "mainSha": "692687884be3c01dcf0c303bb99f00df456f0261afa4342270d2f908ca057270"
+      "after": "d1903f4e67bde5aa5aff0c47924011387c7dfac05c4d9c9eaad76492b1024e08"
+    },
+    {
+      "path": "electron/services/activityRecorderService.ts",
+      "payload": "patches/electron/services/activityRecorderService.ts.patch",
+      "base": "f031c9cb838a5031e08ccb66bc7fc0779ba83dc306e9f1a3b953bce6e86eafd4",
+      "after": "5854a65feb2dcd513cd478e8495a8ba4676d06a113293be3af359afd1437120c"
+    },
+    {
+      "path": "electron/services/windowCaptureService.ts",
+      "payload": "patches/electron/services/windowCaptureService.ts.patch",
+      "base": "7866e4905123ee153b28c7ac552ec03b1b23d5ba6318ef5f6ac8fc7ade9ffff8",
+      "after": "6b417c114ced6973befd32df2d55b7c7d69a72998eb172f755317b3888a8ae1f"
+    },
+    {
+      "path": "electron/tools/computerUseManager.ts",
+      "payload": "patches/electron/tools/computerUseManager.ts.patch",
+      "base": "c088f40a4844b6db7050d1f776b393f14fef15db418c370428262fdd2c2d6919",
+      "after": "5ed41f7476d4b1f63040ab3cc180783e17563a41664f119e368c38afc514da70"
+    },
+    {
+      "path": "electron/tools/screenshot.ts",
+      "payload": "patches/electron/tools/screenshot.ts.patch",
+      "base": "a73ed733beee908fc85aac829969bd7985b24ca36fdb6857379e1bc578b9abe4",
+      "after": "1885be6836262daccd7ab4b6835ff78d7fbb46a8fbcfe90005083add1eddc701"
+    },
+    {
+      "path": "server-go/internal/acpsession/agysubagents.go",
+      "payload": "patches/server-go/internal/acpsession/agysubagents.go.patch",
+      "base": "8a191f0590e1943e986a7d9090d5515348313fb4dbd598300fbe6674f17d304a",
+      "after": "471db8b57457e1c5b84ef70e3bb975ab08f6f3bbbcb20ee69b295f347e5e2046"
+    },
+    {
+      "path": "server-go/internal/acpsession/manager.go",
+      "payload": "patches/server-go/internal/acpsession/manager.go.patch",
+      "base": "74608c429df156c1c223d6877a25b3e1e8220bd49bc877f16849c7598a40d039",
+      "after": "67f331652682cdac4d9e2cf34dc233489256840f773ada3730e8b69b3eef870d"
+    },
+    {
+      "path": "server-go/internal/acpsession/manager_test.go",
+      "payload": "patches/server-go/internal/acpsession/manager_test.go.patch",
+      "base": "eef96f1c54dc5961ebcc9b38f605d831f54a5e43cb193794c4b79471ee64fa34",
+      "after": "cf3b01dbc0b1bdeefd005a47a53f505f0a3c4b0a6efa802e5aae54adba099eaf"
+    },
+    {
+      "path": "server-go/internal/acpsession/perf_test.go",
+      "payload": "overlay/server-go/internal/acpsession/perf_test.go",
+      "base": null,
+      "after": "c4929af00e23a48f08ed54570235fec250921f0217feec9aff7d1af55cde38c2"
+    },
+    {
+      "path": "server-go/internal/acpsession/reap_resume_test.go",
+      "payload": "patches/server-go/internal/acpsession/reap_resume_test.go.patch",
+      "base": "5a5bec1e4aa70aecf3300e4432c1d3a11ff2afd1b5d53d088dd9f31a01faefb1",
+      "after": "ea53f21039006aad1012af3242f19bb3bf2b71b79dec26594ecc158ebb9c3b81"
+    },
+    {
+      "path": "server-go/internal/acpsession/updates.go",
+      "payload": "patches/server-go/internal/acpsession/updates.go.patch",
+      "base": "3a63b2b986868eb5cd72892e16ec9fd692751f75cdab2cf37ee0f0da25b5bb8f",
+      "after": "893bfce36df4ca68c79c426fe6ea0e75244875658ff67d34eb0bb708fe9b243a"
+    },
+    {
+      "path": "server-go/internal/activity/recorder/cudaemon.go",
+      "payload": "patches/server-go/internal/activity/recorder/cudaemon.go.patch",
+      "base": "9d55f0881cf256a5f0ad0054e912ab6d8849b9b83e2323b8d3128bf318ea8360",
+      "after": "703dcdb891cd7e2dc51e5a5a36b71f081f7f41b7efb1bb52a16c601cdb7f4bc9"
+    },
+    {
+      "path": "server-go/internal/claudesub/claudesub.go",
+      "payload": "patches/server-go/internal/claudesub/claudesub.go.patch",
+      "base": "eb215b65ffd370b166a916e448e6ee4eeaaddf9241fbb6d6f2555edb2ec8b86b",
+      "after": "74011f296785b18b35f8f4cc49b45bb629c30d772a6dec397bc0090bacd0641d"
+    },
+    {
+      "path": "server-go/internal/computeruse/driver.go",
+      "payload": "patches/server-go/internal/computeruse/driver.go.patch",
+      "base": "e3a6f09fb55471c63396b99846f4199e1973dda4c6a747629fb6f4e0ee2fad3b",
+      "after": "9cfdc8f5542f6d3199c9f4ffe36f0818576793b51bc5d50a71030df0f1a22465"
     },
     {
       "path": "server-go/internal/lead/budget.go",
       "payload": "overlay/server-go/internal/lead/budget.go",
       "base": null,
-      "after": "48c236a4bd697d37031128feeb489363f632bfef9fdf1b73a1226a6e0f1bc5e2",
-      "main": "new",
-      "mainSha": null
+      "after": "48c236a4bd697d37031128feeb489363f632bfef9fdf1b73a1226a6e0f1bc5e2"
     },
     {
       "path": "server-go/internal/lead/service.go",
       "payload": "patches/server-go/internal/lead/service.go.patch",
       "base": "80ace846276e0b0126ba78dc523423d6798b1cc8f8bc593876118c201f43315c",
-      "after": "7f3efd59936ebb25abbc7931afda227ebf77ec34f6b9f88078c82a9d9ea9eb35",
-      "main": "overlap",
-      "mainSha": "3272a31922f690117e5f44933553cc72c52db30a47a98539a9583f1297624526"
+      "after": "7f3efd59936ebb25abbc7931afda227ebf77ec34f6b9f88078c82a9d9ea9eb35"
+    },
+    {
+      "path": "server-go/internal/mobilerelay/responder.go",
+      "payload": "patches/server-go/internal/mobilerelay/responder.go.patch",
+      "base": "40212491107303a170d389a94954cc860e34b900598989ae70f3b832f7fc3946",
+      "after": "0536cecd68d8b25fc3ad7dfb3a02aa178a1b9848a9bbc584e91f149b9dadc403"
+    },
+    {
+      "path": "server-go/internal/nativepower/nativepower.go",
+      "payload": "patches/server-go/internal/nativepower/nativepower.go.patch",
+      "base": "64f8895788a77ad4e33061759c1587b4633b1bfddb194d8e2d6a5b88229b0da8",
+      "after": "7cc8cb2332fcf8b73730db518a8ba873d85c420f960e41e40b920040393f9a56"
+    },
+    {
+      "path": "server-go/internal/nativepower/phone_gate_test.go",
+      "payload": "overlay/server-go/internal/nativepower/phone_gate_test.go",
+      "base": null,
+      "after": "a3425dbfcc98d2b390fb80fa84de3b4d46cd62b94343128665644560b8d74d70"
+    },
+    {
+      "path": "server-go/internal/screenlive/phone_gate_test.go",
+      "payload": "overlay/server-go/internal/screenlive/phone_gate_test.go",
+      "base": null,
+      "after": "6c40124e157b58b0dabd9bc6321a11b52e25f4dc4990f9d72d532ac8c7a00cbc"
+    },
+    {
+      "path": "server-go/internal/screenlive/session.go",
+      "payload": "patches/server-go/internal/screenlive/session.go.patch",
+      "base": "c4ddca3501ec7f5138b2ff5c7f1604351c00f5d9606739ea742454b66e05e395",
+      "after": "f0c87dc915510a088be32f1f780f2608471620852a4bce299e51bc4b35a75205"
+    },
+    {
+      "path": "server-go/internal/screenlive/socket.go",
+      "payload": "patches/server-go/internal/screenlive/socket.go.patch",
+      "base": "1cdf6ad76d06b6c7e325584ed31af35d082aba5fce4475afc1b000ed53027b48",
+      "after": "567202811f281f44e87605fb25dfef0f4a977ebc8dbe1b963cac41164b6249a4"
     },
     {
       "path": "server-go/internal/server/g159_leadgo.go",
       "payload": "patches/server-go/internal/server/g159_leadgo.go.patch",
       "base": "c711e0fa30fdb3af3cd950217ae076bd9a39c54871a5547b2b4e85bf7fc3265a",
-      "after": "4bf1b2314d2d67beb67710c5bec82df56763800f12533cfd88ed1c8aa4791e8d",
-      "main": "clean",
-      "mainSha": "be63d016efbdef14958679c17776c6a216fe558c11d2a0dd405886d42a508536"
+      "after": "4bf1b2314d2d67beb67710c5bec82df56763800f12533cfd88ed1c8aa4791e8d"
+    },
+    {
+      "path": "server-go/internal/server/g201_screenlive.go",
+      "payload": "patches/server-go/internal/server/g201_screenlive.go.patch",
+      "base": "4018494f7cf88585178037d779de2b17c05631c25e2bb2a5c06f326421fb39cb",
+      "after": "5c6cebf17f15957e49222d5033cb4bba75589768cf616f81a661baa8bfc45beb"
     },
     {
       "path": "server-go/internal/server/threadsend.go",
       "payload": "patches/server-go/internal/server/threadsend.go.patch",
       "base": "322e630fdaf74adc5b7a335ff7ea35c7d9bcad43fadd920e5b389d42697e5c9d",
-      "after": "e6bf94070a1a095b344f79dfaced65ac257330f76b94bb402b9bf47a90909cc3",
-      "main": "same",
-      "mainSha": "322e630fdaf74adc5b7a335ff7ea35c7d9bcad43fadd920e5b389d42697e5c9d"
+      "after": "e6bf94070a1a095b344f79dfaced65ac257330f76b94bb402b9bf47a90909cc3"
     },
     {
       "path": "server-go/internal/threads/localhub.go",
       "payload": "patches/server-go/internal/threads/localhub.go.patch",
       "base": "8b37887fe7b010c2bec2fed4120fea19d7f8bc473eff12839d6dc6bd4f02b335",
-      "after": "2e1b575c30786d428e274c86f7166f45c4abd13809f74e18e301c50724adb677",
-      "main": "clean",
-      "mainSha": "d9d32319973aabe14ca9806e3f755141538bbdfdc52f66f2f189d06861c07506"
+      "after": "2e1b575c30786d428e274c86f7166f45c4abd13809f74e18e301c50724adb677"
     },
     {
       "path": "server-go/internal/threads/user_commit.go",
       "payload": "overlay/server-go/internal/threads/user_commit.go",
       "base": null,
-      "after": "d74b4ac295f6a27ea251469c0a6fc0e6a321c86cd4685e1a8f6eb8ce218bf7c8",
-      "main": "new",
-      "mainSha": null
+      "after": "d74b4ac295f6a27ea251469c0a6fc0e6a321c86cd4685e1a8f6eb8ce218bf7c8"
     },
     {
       "path": "server-go/internal/threads/user_commit_test.go",
       "payload": "overlay/server-go/internal/threads/user_commit_test.go",
       "base": null,
-      "after": "c06df67698bf0571610bcdff9ca030429ced80f5f30d85470515ef08afb7a496",
-      "main": "new",
-      "mainSha": null
+      "after": "c06df67698bf0571610bcdff9ca030429ced80f5f30d85470515ef08afb7a496"
     },
     {
       "path": "server-go/internal/threads/ws.go",
       "payload": "patches/server-go/internal/threads/ws.go.patch",
       "base": "123b9ab02656fa31c5e1d44cb244af29e0dd9ae5313557cd3f3a9b002fafca2b",
-      "after": "92f1cef89b6493489bce9560d233456ec09353fb34f41e2de6b4757d285b70fa",
-      "main": "clean",
-      "mainSha": "61b6dc15ad35df28890f8141432d8711f11c07c6bf7b111bfc31685bf0c6c446"
+      "after": "92f1cef89b6493489bce9560d233456ec09353fb34f41e2de6b4757d285b70fa"
+    },
+    {
+      "path": "server-go/internal/turns/runner.go",
+      "payload": "patches/server-go/internal/turns/runner.go.patch",
+      "base": "e9a6a36d7ae29a8db95d9d6b18f01a7da02cfaa88808d939735d4ba851e1cca1",
+      "after": "34c99162caace615de28d158a739787ae06306131dee566499787d1c4c437df3"
     }
   ],
   "plugin": {
-    "main.ts": "9c37fa41d25bea3f039778aa78fd0e1ed15bb29a7f8afdff1e933390bde11cde",
-    "manifest.json": "317d355d202a4971860c5d140ec514c25a7534f34cbe0582ec28dbfda5f6d59d",
-    "bridge/agentHudClient.ts": "c8b7d45eae7dbbc5f52c1edfd4d6a2bc9460dec75147891455c85884841f646a",
+    "bridge/agentHudClient.ts": "fcad7386b49853f92d4c6829c1d0f93ba49e7763430b951a3b06b8bbc1e6a5f7",
     "bridge/agyGate.ts": "00ec32da9fd087a6a668043a9957d752aebffe214e8128a78903fd603ca1b290",
-    "bridge/desktopRelay.ts": "3810a8a93f48889fa23a5ce6697e5b0cb0ddab7cbf0688ac85f93acfd774a0e1",
-    "bridge/hudChatClient.ts": "5cd07ffbf33d3a868f87294fea4e03e8d6bbe3803ec6f8999d43730bfc59d119",
-    "bridge/hudchat_full.py": "15d8ba381f5b1613bd52895263e8bbf0ff0efeccda1cdad8be5c3fe7ba9f5282",
+    "bridge/desktopRelay.ts": "f1d0a9f477ca6fd06ac7bca808317193ba7d0c96ecfb64712f1e65ebd55e3e2b",
+    "bridge/hudChatClient.ts": "f4c70032d17458d1ec71da031a3d64cca811c180c31f8a27c15db483996bdc8c",
+    "bridge/hud_worker.py": "514772d93ab7d408b8d1136e6fab186382ffc317754810e47e142c2e1a44bf71",
+    "bridge/hudchat_full.py": "5338139c05a931b6dee0640486dc9e1889323143420c90c393eab56631c5a4d3",
     "bridge/leadAdapter.ts": "bf4e3660c0b3fa14ccdde11c655ea631f5ab715bbca1a104ad9f3c795c9c55e0",
     "bridge/leadHost.ts": "b42efcb3527a0d6ebb499a1bbb8f577442c4a9fed6d312d229021268fbeafdbe",
     "bridge/legion.ts": "095b3f2b6216f44981d12bd1e2f996562e1b11553490a6e9daf3f7c9b6cc4313",
-    "bridge/localServer.ts": "3e8ff6a6842e762842d37a5ee352bf6f146cb5237ac3c4133a46e726594d2ff3",
+    "bridge/localServer.ts": "f6365d0187423ee19dd01494e13cec036365efc4e49064560b487b0b0dd56e60",
     "bridge/mail.ts": "a1f4ca15246677e47600b79a2eae76ba2f05bf14f61768674eaf636d69053db3",
-    "bridge/orchestrator.ts": "de11ffb58d4dce11841e79ef31a4911a5c1496b3a05b186b362b8d99f2b5a8e1",
-    "bridge/realtimeAggregator.ts": "895e61a6a827d3f8f5ea1c892602edbaa17db5b0675a0edb9511c2a5338063c7",
-    "bridge/relay_review.py": "3fc2c9be982a4ee40eb3ba1aea8893823b2c9029ec32d721c7f119308c56715e",
-    "bridge/sanitize.ts": "bb44b4f59f954a9f5fb2d671dd89f30f6e49241a5afb6774850371460a1d6c83",
+    "bridge/orchestrator.ts": "14d7756eae332efa3c914a2f98cc9e738e1a1f36c19f17a9c9b7f1b190c55d58",
+    "bridge/realtimeAggregator.ts": "c4151e463e0ecfe25f1a6407f13f53b09105d76dab4b5769e23c541467b1579c",
+    "bridge/relay_review.py": "c06596fc2e76dfbc46aecd51cffe6ea49c83b5d6460643bf81cb9ffa41d3f1d9",
+    "bridge/sanitize.ts": "6860e70a99d7cfed930f2b8e6f843de205c611ccc595699ff65ba6d27da3d905",
     "bridge/swarmPlan.ts": "7a95dcfa92e7e37572fde0bc7568c74cfdb1f3c1b9a43f6528805daa5c5f8932",
     "bridge/swarmRouting.ts": "734dfa134861fd6d46ef1d896d21fd4887d64674da23c847f36eb61ae3cd3ad7",
     "bridge/usageTrend.ts": "ad0ee6243c9bb26d1c55993b8377608da7afc5c74d691a9d5b894b79adefcd5d",
-    "web/app.js": "007eaf9916021eb4d845fd064aab1c2637bf0221e662c174f08b51baf1fb4288",
+    "bridge/vendor_hudchat/chat.js": "aa95401e05a9fd1c72ce0ee55816b6a5722b58fff849e43dd6f4e3e0931422c7",
+    "bridge/vendor_hudchat/index.html": "7a95ae8ed4f9cc690371f5aa0bdb7d109ee78db815f0acc65a6ea542f8cb70f4",
+    "bridge/vendor_hudchat/read.py": "8679ac7be166ec6edf3446912c7e8b02ca3204c9d8ffbde9a9ca50c7bb0908ad",
+    "bridge/vendor_hudchat/room_index.py": "75448c65fb79dc34c35e5f20cdd83e8ad6d07e0878ba1c381e7e675ff2092529",
+    "bridge/vendor_hudchat/style.css": "26231ddbb7de75926ab4109b0196f2345cbcfaf24d06a908c11ea4138358d098",
+    "bridge/vendor_hudchat/tasknotes.py": "9e291f0c101d817485cc446941c0de903e2435266cd094cf0e5c229e565d4a65",
+    "bridge/vendor_hudchat/tasks.py": "508201626992bfde139e72e16909039dc009d097411ef93493268af3d1c5fced",
+    "bridge/vendor_hudchat/usage.py": "9044e50be600cdcfb52cb5fce9e95afe62c13d56a221811c1d2b3926ac056b1c",
+    "main.ts": "626b1243087a6cd273b59e5b6fd41e125825f139035c5db0247bc5918b76f240",
+    "manifest.json": "fab7fad4cc42b72ce7d5db25f52df736555cff50d441dc26a47d52f120bf5fd7",
+    "web/app.js": "1a8e00751ede9fe728aa96d1923da09071c89f16d39d434355fb6aedb50dae11",
     "web/goals.css": "0ca139c00ab81b533c5682776f3d7444460d93e3ad9a0a28e0938c4785fa3d58",
     "web/goals.js": "941ad3978a34bece598c351e6a0b26b9e77439554f34fb42a2643ac3fc58cfaf",
-    "web/hudchat-embed.css": "c37b2b495302b125219db7b9b8265de415629a4a7b6e573c6094d9c70323b3bc",
-    "web/hudchat-shim.js": "e6f2e29e84fe5861442a95136df7d33590c84cc0dfd04cdd38317ca614d1660a",
-    "web/styles.css": "8915b9425cd9e2f5a6b11174c59c8e7eceae794a4291f6b433ed73ea5ca51111",
+    "web/hudchat-embed.css": "d89d21efc7a5b8239d6027c12f2b7ce564031e7b1026526a3f4d4246866ba244",
+    "web/hudchat-shim.js": "b0cf173ee00205d7958b70dd7f0b3a4f4ca1f8549a79e7f107367bfca7be7e85",
+    "web/styles.css": "fe2b6e8ad50d0a98c4c6d0d67438dc8896a350e2d518f12c91450a71725807d2",
     "web/template.ts": "1f06afb0e449070ba45c30ebb76b9afb016c6dcfc9d07c7d8b45d45ae5f810b4",
     "web/workbook.css": "daae4621a8f9c1404912e78ed1889d05427efeff051ce39f8181f0a0bf8f71b9",
     "web/workbook.js": "de59c1448ff4154fe4e3d6b0ba3f31d3821b2f2e58dd3e3abdf0767afb45b15e"
   },
-  "adapter": [
-    {
-      "path": "Panel.swift",
-      "before": "9dff38d0f9045e29029186bb74c88d76c41f95370b4ac21af23cc528a0e06a14",
-      "after": "232c07259196024dd142b79be2572be71b417925a65bd1fe852dfc668c03a0e8"
-    },
-    {
-      "path": "chat.js",
-      "before": "199e71e5fd1af11f3274201b322b747cd6596c3c76ccf9f72e79df619559be0b",
-      "after": "ac87c80b7b33e17864ca7d5088ce0067feda364106de8e8995d6bd6846524191"
-    }
-  ],
-  "hudDependencies": [
-    {
-      "source": "Discussion/board.py",
-      "target": "bridge/vendor_hudchat/Discussion/board.py",
-      "sha256": "22f0bd1cbb8776d7dbc3542f5bbb9cb5187a00c96d57787bb28bc3b3a66529f6"
-    },
-    {
-      "source": "Discussion/packet_store.py",
-      "target": "bridge/vendor_hudchat/Discussion/packet_store.py",
-      "sha256": "6e32b48e13a80617ae89e844f5c6d885b72e1bea11802210814072bc77c13f3f"
-    },
-    {
-      "source": "Discussion/threadkit.py",
-      "target": "bridge/vendor_hudchat/Discussion/threadkit.py",
-      "sha256": "14b3eafab14e3866599b060aacb943847b68de214c0cf39038d62bd8d2016f19"
-    },
-    {
-      "source": "chat.js",
-      "target": "bridge/vendor_hudchat/chat.js",
-      "sha256": "904dcc421d84e05ced515adaf7f06ddea5de5428032b1d229d206c6dfa26939e"
-    },
-    {
-      "source": "dashboard.js",
-      "target": "bridge/vendor_hudchat/dashboard.js",
-      "sha256": "7d4a9bb3e0b7fcadea27995a7f01dad38f7e164bab24e3937137c871fe1aef69"
-    },
-    {
-      "source": "desktop_files.py",
-      "target": "bridge/vendor_hudchat/desktop_files.py",
-      "sha256": "ccc12053e8aa77d9467e95f2a4135e357544681da5abca5e03a29180e91401f6"
-    },
-    {
-      "source": "family.css",
-      "target": "bridge/vendor_hudchat/family.css",
-      "sha256": "ac7c33cb8d0d6393cc2f61048f9668420ac6a1c7ea71ab5130353ebd68836a6f"
-    },
-    {
-      "source": "feedback.py",
-      "target": "bridge/vendor_hudchat/feedback.py",
-      "sha256": "63c9bc29ff2b0a483757ba52d7bab58dde891bcf552fbbde2aff491d183a0104"
-    },
-    {
-      "source": "groups.css",
-      "target": "bridge/vendor_hudchat/groups.css",
-      "sha256": "e424c84a559ff09f65b01fbd1a39dc045fa7ed9d6c7aaff5620fba37f7b1997e"
-    },
-    {
-      "source": "groups.js",
-      "target": "bridge/vendor_hudchat/groups.js",
-      "sha256": "b33dc0cc1faec95a5c1131e7e72853fd8807f44fe7a5df859f6150e32d5c8f74"
-    },
-    {
-      "source": "handover.py",
-      "target": "bridge/vendor_hudchat/handover.py",
-      "sha256": "6ccb3653a298c71fb5af8aecb575c54bbf875668f0dca070e2693fc7a85af868"
-    },
-    {
-      "source": "icons/HUDMain.png",
-      "target": "bridge/vendor_hudchat/icons/HUDMain.png",
-      "sha256": "55760e7ec3b2a4a14b6a2ebb07d25133a1ca5969d095ca67ce9b5f43db3caef0"
-    },
-    {
-      "source": "icons/HUDMini.png",
-      "target": "bridge/vendor_hudchat/icons/HUDMini.png",
-      "sha256": "289eebe5e5e373c2d40e4be8acbcdec2b8ce89417312c8da07ac1aa68ab8decd"
-    },
-    {
-      "source": "icons/antigravity.png",
-      "target": "bridge/vendor_hudchat/icons/antigravity.png",
-      "sha256": "ac20d11802a405491048957d68c84f7303ceaf682a95cf890263452ccdd97897"
-    },
-    {
-      "source": "icons/chatgpt.png",
-      "target": "bridge/vendor_hudchat/icons/chatgpt.png",
-      "sha256": "8a33312f6bb17c1edddf8f9d7fbac09ce1d1d697d6601f37227afa879e94c52e"
-    },
-    {
-      "source": "icons/claude.png",
-      "target": "bridge/vendor_hudchat/icons/claude.png",
-      "sha256": "97b53fb85b3bf401ffeb8ee7c5ebad734ce9f6edc3038f242021c53bcc18e23d"
-    },
-    {
-      "source": "icons/cursor.png",
-      "target": "bridge/vendor_hudchat/icons/cursor.png",
-      "sha256": "a993aab94be9cfeade35d2e61c302b75ec6b93b1b046c60c77afe36d7e8bd676"
-    },
-    {
-      "source": "icons/gemini.png",
-      "target": "bridge/vendor_hudchat/icons/gemini.png",
-      "sha256": "307affcfcf3d497d95a812edf096f2bb408958486541528126dd4cebbeaba31a"
-    },
-    {
-      "source": "icons/grok.png",
-      "target": "bridge/vendor_hudchat/icons/grok.png",
-      "sha256": "f10ec0b2322f9d65a973d3d48fcdc41270d8b123a5d36e2826dabf9dcefb0762"
-    },
-    {
-      "source": "icons.js",
-      "target": "bridge/vendor_hudchat/icons.js",
-      "sha256": "5f319ef8f5fd5ed3b1868fbb789a544d2d413ff03cc4180c86797822ade4e648"
-    },
-    {
-      "source": "index.html",
-      "target": "bridge/vendor_hudchat/index.html",
-      "sha256": "00917513eadc0254ebcaa9c9fccf36968bf10a07cd297f9bacd795d5ca26f843"
-    },
-    {
-      "source": "ink.css",
-      "target": "bridge/vendor_hudchat/ink.css",
-      "sha256": "3c2766926ba26a758a22a0d2dfc1e60309cf68e854b2bb5ed7ffafe9753e4470"
-    },
-    {
-      "source": "live_tasks.py",
-      "target": "bridge/vendor_hudchat/live_tasks.py",
-      "sha256": "4c00e3df7df953fe98da45d5092518150999a5b24ed88782963215b269f8fc7b"
-    },
-    {
-      "source": "lucide-license.txt",
-      "target": "bridge/vendor_hudchat/lucide-license.txt",
-      "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"
-    },
-    {
-      "source": "marked-license.md",
-      "target": "bridge/vendor_hudchat/marked-license.md",
-      "sha256": "8e3a3f82f59a60958f56ca08f445647c32a4733dc7ca6c2c46f6eb898471ab9c"
-    },
-    {
-      "source": "marked.js",
-      "target": "bridge/vendor_hudchat/marked.js",
-      "sha256": "0db7abc826b5ac76f6ed11951ae34074ba50438ce6ea8d52889203779e5cbbad"
-    },
-    {
-      "source": "MiniChat/mini.py",
-      "target": "bridge/vendor_hudchat/mini.py",
-      "sha256": "1fef912d3e83d347eba46e4ea0c970d85ed2d1c9d0ab69d25dd6427c46421d26"
-    },
-    {
-      "source": "LiveUpdates.swift",
-      "target": "bridge/vendor_hudchat/native/LiveUpdates.swift",
-      "sha256": "35ba9c575cf6991d7e3057a0453aefd2b8371918c46a0d88ab560a444e43824c"
-    },
-    {
-      "source": "NoteBridge.swift",
-      "target": "bridge/vendor_hudchat/native/NoteBridge.swift",
-      "sha256": "a3ff40505c7a6471f8ca124ae50745186a4b8ca3640c81d10bb969be92b9a38b"
-    },
-    {
-      "source": "Identity/Palette.swift",
-      "target": "bridge/vendor_hudchat/native/Palette.swift",
-      "sha256": "752da9ed5919bcafe18fa9c13a9f422c233986cad11b8a81ed186077642d0c48"
-    },
-    {
-      "source": "MiniChat/Panel.swift",
-      "target": "bridge/vendor_hudchat/native/Panel.swift",
-      "sha256": "9dff38d0f9045e29029186bb74c88d76c41f95370b4ac21af23cc528a0e06a14"
-    },
-    {
-      "source": "read.py",
-      "target": "bridge/vendor_hudchat/read.py",
-      "sha256": "242f9ad7cddc3e5e0b4f3284c6f6000c918c32ea69403b28831e07547bb39242"
-    },
-    {
-      "source": "studio.css",
-      "target": "bridge/vendor_hudchat/studio.css",
-      "sha256": "7931255d17784efffea597155522bce96c98ffc3a1b042677f174d78ba37e725"
-    },
-    {
-      "source": "studio.js",
-      "target": "bridge/vendor_hudchat/studio.js",
-      "sha256": "f6761aa8c68b02438c275aef6289712a072e1e469b7d9333dcb488c1e09d1673"
-    },
-    {
-      "source": "style.css",
-      "target": "bridge/vendor_hudchat/style.css",
-      "sha256": "f591248d41ce372a8d043f4174dc3344190a743868ab9f6825b04924a452920c"
-    },
-    {
-      "source": "tasknotes.py",
-      "target": "bridge/vendor_hudchat/tasknotes.py",
-      "sha256": "5bbcb12591a0e316d245f2fcd441c427bd3d852d645ec35d3df8e23b42338a19"
-    },
-    {
-      "source": "tasks.py",
-      "target": "bridge/vendor_hudchat/tasks.py",
-      "sha256": "54809e3d599035b061e2e3e4894f1e8b38847db5f240199c6b694c68c5cab8f1"
-    },
-    {
-      "source": "typography.js",
-      "target": "bridge/vendor_hudchat/typography.js",
-      "sha256": "fd2c0b9d2190d3891d088d1f42bf343531726505fa6f6f200cedba9e624fdea8"
-    },
-    {
-      "source": "usage.py",
-      "target": "bridge/vendor_hudchat/usage.py",
-      "sha256": "2014b8f16c916bddd21a207bf43346163f7bff1acf7dd261fd87db6f3f0f6149"
-    },
-    {
-      "source": "MiniChat/HUD 迷你会话.app/Contents/Resources/HUDMini.icns",
-      "target": "bridge/HUDReader.app/Contents/Resources/HUDMini.icns",
-      "sha256": "4f8f95e4e345b8731f5da12dfcd8c92e70719b9afd9ee4a44295de50154d9f24"
-    },
-    {
-      "source": "MiniChat/HUD 迷你会话.app/Contents/Resources/chat.js",
-      "target": "bridge/HUDReader.app/Contents/Resources/chat.js",
-      "sha256": "199e71e5fd1af11f3274201b322b747cd6596c3c76ccf9f72e79df619559be0b"
-    },
-    {
-      "source": "MiniChat/HUD 迷你会话.app/Contents/Resources/index.html",
-      "target": "bridge/HUDReader.app/Contents/Resources/index.html",
-      "sha256": "b6ddf3d59de03e0484a763482b893a6c15d3080f9f8c0f02ea781206fb3b1f45"
-    },
-    {
-      "source": "MiniChat/HUD 迷你会话.app/Contents/Resources/mini.css",
-      "target": "bridge/HUDReader.app/Contents/Resources/mini.css",
-      "sha256": "4db91dde3f7b84e79ce9c27c04c3072cf4370b035b2b430a19df4244e9e655ae"
-    },
-    {
-      "source": "MiniChat/HUD 迷你会话.app/Contents/Resources/mini.js",
-      "target": "bridge/HUDReader.app/Contents/Resources/mini.js",
-      "sha256": "d85ee5eda0e79ed240948c3df6bd6bd48300c63434c3319c52e58b4b82a806f8"
-    }
-  ],
-  "readerCopies": [
-    "Discussion/board.py",
-    "Discussion/packet_store.py",
-    "Discussion/threadkit.py",
-    "dashboard.js",
-    "desktop_files.py",
-    "family.css",
-    "feedback.py",
-    "groups.css",
-    "groups.js",
-    "handover.py",
-    "icons/HUDMain.png",
-    "icons/HUDMini.png",
-    "icons/antigravity.png",
-    "icons/chatgpt.png",
-    "icons/claude.png",
-    "icons/cursor.png",
-    "icons/gemini.png",
-    "icons/grok.png",
-    "icons.js",
-    "ink.css",
-    "live_tasks.py",
-    "lucide-license.txt",
-    "marked-license.md",
-    "marked.js",
-    "mini.py",
-    "read.py",
-    "studio.css",
-    "studio.js",
-    "style.css",
-    "tasknotes.py",
-    "tasks.py",
-    "typography.js",
-    "usage.py"
-  ],
   "iconNames": [
     "HUDMain.png",
     "HUDMini.png",
@@ -845,5 +881,6 @@
     "grok.png",
     "hud-main.png",
     "sonnet56.png"
-  ]
+  ],
+  "release": "1.1.0"
 }

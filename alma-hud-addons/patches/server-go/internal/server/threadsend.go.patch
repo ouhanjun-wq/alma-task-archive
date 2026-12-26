@@ -1,4 +1,3 @@
-diff --git a/server-go/internal/server/threadsend.go b/server-go/internal/server/threadsend.go
 --- a/server-go/internal/server/threadsend.go
 +++ b/server-go/internal/server/threadsend.go
 @@ -43,4 +43,5 @@ var threadSendDefaultTools = []string{"Bash", "BashOutput", "KillShell", "Read",

@@ -1,4 +1,3 @@
-diff --git a/desktop-native/internal/app/composer.go b/desktop-native/internal/app/composer.go
 --- a/desktop-native/internal/app/composer.go
 +++ b/desktop-native/internal/app/composer.go
 @@ -99,5 +99,9 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {

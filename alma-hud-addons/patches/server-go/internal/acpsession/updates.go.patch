@@ -1,0 +1,62 @@
+--- a/server-go/internal/acpsession/updates.go
++++ b/server-go/internal/acpsession/updates.go
+@@ -81,8 +81,22 @@ type UpdateHooks struct {
+ const maxTracked = 5000
+ 
++func trackPut[V any](m map[string]V, order *[]string, key string, value V) {
++	if _, ok := m[key]; !ok {
++		if len(*order) >= maxTracked {
++			for _, k := range (*order)[:1000] {
++				delete(m, k)
++			}
++			*order = (*order)[1000:]
++		}
++		*order = append(*order, key)
++	}
++	m[key] = value
++}
++
+ type tracking struct {
+-	parents     map[string]string
+-	taskSession map[string]string
+-	async       map[string]bool
++	parentsOrder, taskSessionOrder, asyncOrder []string
++	parents                                    map[string]string
++	taskSession                                map[string]string
++	async                                      map[string]bool
+ }
+ 
+@@ -107,8 +121,5 @@ func (m *Manager) nest(call, parent string) {
+ 	defer m.mu.Unlock()
+ 	t := m.track()
+-	if len(t.parents) > maxTracked {
+-		t.parents = map[string]string{}
+-	}
+-	t.parents[call] = parent
++	trackPut(t.parents, &t.parentsOrder, call, parent)
+ }
+ 
+@@ -222,20 +233,11 @@ func (m *Manager) observeUpdate(s *Session, h UpdateHooks, n *jsjson.Object) *js
+ 	t := m.track()
+ 	if parent != "" && toolCallID != "" {
+-		if len(t.parents) > maxTracked {
+-			t.parents = map[string]string{}
+-		}
+-		t.parents[toolCallID] = parent
++		trackPut(t.parents, &t.parentsOrder, toolCallID, parent)
+ 		if sid := str(plain["sessionId"]); sid != "" {
+-			if len(t.taskSession) > maxTracked {
+-				t.taskSession = map[string]string{}
+-			}
+-			t.taskSession[parent] = sid
++			trackPut(t.taskSession, &t.taskSessionOrder, parent, sid)
+ 		}
+ 	}
+ 	if isAsync && toolCallID != "" {
+-		if len(t.async) > maxTracked {
+-			t.async = map[string]bool{}
+-		}
+-		t.async[toolCallID] = true
++		trackPut(t.async, &t.asyncOrder, toolCallID, true)
+ 	}
+ 	parentOf := t.parents[toolCallID]

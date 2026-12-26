@@ -1,0 +1,29 @@
+--- a/desktop-native/internal/daemon/daemon.go
++++ b/desktop-native/internal/daemon/daemon.go
+@@ -321,4 +321,7 @@ func RenderLaunchdPlist(spec Spec) (string, error) {
+ 	keys := make([]string, 0, len(norm.Env))
+ 	for k := range norm.Env {
++		if k == "ALMA_VERSION" {
++			continue
++		}
+ 		keys = append(keys, k)
+ 	}
+@@ -369,11 +372,11 @@ func ParseLaunchdPlist(data []byte) (program string, port int, dataDir string, l
+ 	dec := xml.NewDecoder(bytes.NewReader(data))
+ 	var (
+-		depth       int
+-		topKey      string
+-		inProgArgs  bool
+-		inEnvDict   bool
+-		envKey      string
+-		progArgs    []string
+-		envMap      = map[string]string{}
++		depth      int
++		topKey     string
++		inProgArgs bool
++		inEnvDict  bool
++		envKey     string
++		progArgs   []string
++		envMap     = map[string]string{}
+ 	)
+ 	for {

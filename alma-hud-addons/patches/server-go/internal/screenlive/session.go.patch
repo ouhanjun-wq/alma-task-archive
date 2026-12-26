@@ -1,0 +1,52 @@
+--- a/server-go/internal/screenlive/session.go
++++ b/server-go/internal/screenlive/session.go
+@@ -20,12 +20,12 @@ import (
+ // Session timings (screen-live.ts).
+ const (
+-	liveShotTimeout    = 10 * time.Second
+-	jpegInterval       = 125 * time.Millisecond
+-	yieldToAction      = 400 * time.Millisecond
+-	windowThumbWidth   = 400
+-	windowProbeWidth   = 32
+-	errorThrottle      = 2 * time.Second
+-	pulseEvery         = time.Second
+-	PhoneSilent        = 20 * time.Second
++	liveShotTimeout  = 10 * time.Second
++	jpegInterval     = 125 * time.Millisecond
++	yieldToAction    = 400 * time.Millisecond
++	windowThumbWidth = 400
++	windowProbeWidth = 32
++	errorThrottle    = 2 * time.Second
++	pulseEvery       = time.Second
++	PhoneSilent      = 20 * time.Second
+ 	// BackgroundPark: a phone in the background this long (the app left
+ 	// open on the Screen page, then switched away or the screen locked)
+@@ -35,5 +35,5 @@ const (
+ 	// shared (Discord: JoeyBase). desktop-native's bridge parks its video
+ 	// capture after as long (slHiddenPark).
+-	BackgroundPark = 30 * time.Second
++	BackgroundPark     = 30 * time.Second
+ 	rtcStatsStale      = 8 * time.Second
+ 	rtcDisconnectStale = 4 * time.Second
+@@ -110,8 +110,9 @@ type Size struct{ W, H float64 }
+ // Options are a socket's (its query and the server's settings).
+ type Options struct {
+-	DisplayID *int64
+-	WindowID  *int64
+-	Fit       *Size
+-	Ack, Bin  bool
++	ScreenReady func() bool
++	DisplayID   *int64
++	WindowID    *int64
++	Fit         *Size
++	Ack, Bin    bool
+ 	// RelockWhenPhoneLeaves reads Settings → Remote Access; nil: locked again.
+ 	RelockWhenPhoneLeaves func() (bool, error)
+@@ -610,4 +611,7 @@ func obj(kv ...any) *jsonx.Object {
+ // call is a helper request for this session (cancelled when it ends).
+ func (s *Session) call(lane, cmd string, args any, timeout time.Duration) (any, error) {
++	if (cmd == "shot_display" || cmd == "shot_window" || cmd == "screen_windows") && s.opts.ScreenReady != nil && !s.opts.ScreenReady() {
++		return nil, &HelperError{Code: "screen_permission_required", Message: "Mac screen recording access unavailable"}
++	}
+ 	if s.d.Helper == nil {
+ 		return nil, &HelperError{Code: "helper_unreachable", Message: "The Alma Computer Use helper is not available"}

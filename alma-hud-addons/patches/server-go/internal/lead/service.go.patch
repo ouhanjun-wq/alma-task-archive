@@ -1,4 +1,3 @@
-diff --git a/server-go/internal/lead/service.go b/server-go/internal/lead/service.go
 --- a/server-go/internal/lead/service.go
 +++ b/server-go/internal/lead/service.go
 @@ -52,4 +52,7 @@ func (e *RPCError) Error() string { return e.Message }

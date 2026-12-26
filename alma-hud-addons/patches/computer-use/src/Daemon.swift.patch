@@ -1,0 +1,310 @@
+--- a/computer-use/src/Daemon.swift
++++ b/computer-use/src/Daemon.swift
+@@ -275,4 +275,16 @@ final class Daemon {
+     /// appshot bare-modifier monitor); MCPServer passes nil.
+     func dispatch(_ req: Request, ctx: ConnectionContext? = nil) throws -> Any? {
++        // Only the server can deliver remote HID input from a verified phone.
++        // A local CU action never gains phone scope from its JSON arguments.
++        if req.cmd == "remote_input" {
++            var peer: pid_t = 0
++            var size = socklen_t(MemoryLayout<pid_t>.size)
++            guard let ctx, getsockopt(ctx.fd, SOL_LOCAL, LOCAL_PEERPID, &peer, &size) == 0,
++                  peer > 1, peer == getppid() else { throw CUError.internalError("phone_auth_required") }
++        }
++        let needsPixels = ["shot", "shot_display", "shot_window", "appshot_capture", "pip_open", "pip_arm"].contains(req.cmd)
++            || (req.cmd == "get_app_state" && req.args.bool("include_screenshot") != false)
++            || (req.cmd == "screen_windows" && (req.args.int("thumb_width") ?? 0) > 0)
++        if needsPixels && !CGPreflightScreenCaptureAccess() { throw CUError.scDenied() }
+         // V2: for any action that targets a pid, prime the lens overlay
+         // with the last-known window id so it orders above that specific
+@@ -311,5 +323,5 @@ final class Daemon {
+         switch req.cmd {
+         case "ping":
+-            return ["pong": true, "version": version, "uptime_s": Int(ProcessInfo.processInfo.systemUptime)]
++            return ["pong": true, "passive_permissions": true, "accessibility": AXBridge.isTrusted(prompt: false), "version": version, "uptime_s": Int(ProcessInfo.processInfo.systemUptime)]
+ 
+         case "permissions":
+@@ -320,7 +332,5 @@ final class Daemon {
+             return [
+                 "accessibility": AXBridge.isTrusted(prompt: false),
+-                // Best-effort probe: try listing shareable content; any failure
+-                // is assumed to mean screen recording is not granted.
+-                "screen_recording": SCPermissionProbe.check(),
++                "screen_recording": CGPreflightScreenCaptureAccess(),
+                 "focus_guard": [
+                     "armed": guardHealth.armed,
+@@ -656,5 +666,4 @@ final class Daemon {
+             let show = req.args.bool("show_cursor") ?? true
+             let strategy = AXBridge.ClickStrategy(rawValue: req.args.str("strategy") ?? "auto") ?? .auto
+-            let settleMs = req.args.int("settle_ms") ?? 600
+             if req.args.double("x") != nil {
+                 guard let pid = resolveActionPid(req) else {
+@@ -664,10 +673,8 @@ final class Daemon {
+                     throw CUError.invalidArg("click --pixel requires both x and y")
+                 }
+-                let settleTok = settlePrelude(pid: pid)
+                 try AXBridge.clickAtPoint(
+                     at: p, pid: pid,
+                     button: button, clickCount: clickCount, showCursor: show
+                 )
+-                settlePostlude(settleTok, budgetMs: settleMs)
+                 return [
+                     "clicked_at": ["x": p.x, "y": p.y],
+@@ -694,10 +701,8 @@ final class Daemon {
+                     throw CUError.internalError("no screenshot mapping for pid \(p); run get_app_state first")
+                 }
+-                let settleTok = settlePrelude(pid: p)
+                 try AXBridge.clickAtPoint(
+                     at: CGPoint(x: translated.0, y: translated.1), pid: p,
+                     button: button, clickCount: clickCount, showCursor: show
+                 )
+-                settlePostlude(settleTok, budgetMs: settleMs)
+                 return [
+                     "clicked": ref,
+@@ -707,10 +712,8 @@ final class Daemon {
+                 ]
+             }
+-            let settleTok = settlePrelude(pid: resolveSettlePid(req, ref: ref))
+             try AXBridge.click(
+                 ref: ref, store: store, strategy: strategy,
+                 button: button, clickCount: clickCount, showCursor: show
+             )
+-            settlePostlude(settleTok, budgetMs: settleMs)
+             return ["clicked": ref, "strategy": strategy.rawValue,
+                     "button": button.rawValue, "clicks": clickCount]
+@@ -722,8 +725,5 @@ final class Daemon {
+             let replace = req.args.bool("replace") ?? true
+             let show = req.args.bool("show_cursor") ?? true
+-            let settleMs = req.args.int("settle_ms") ?? 600
+-            let settleTok = settlePrelude(pid: resolveSettlePid(req, ref: ref))
+             try AXBridge.type(ref: ref, text: text, replace: replace, store: store, showCursor: show)
+-            settlePostlude(settleTok, budgetMs: settleMs)
+             return ["typed": ref, "length": text.count]
+ 
+@@ -737,11 +737,8 @@ final class Daemon {
+                 throw CUError.invalidArg("input_method must be auto|physical|unicode|ax")
+             }
+-            let settleMs = req.args.int("settle_ms") ?? 600
+             let show = req.args.bool("show_cursor") ?? true
+ 
+             if let ref = req.args.str("ref"), inputMethod == "auto" || inputMethod == "ax" {
+-                let settleTok = settlePrelude(pid: resolveSettlePid(req, ref: ref))
+                 try AXBridge.type(ref: ref, text: text, replace: false, store: store, showCursor: show)
+-                settlePostlude(settleTok, budgetMs: settleMs)
+                 return ["typed": true, "length": text.count, "method": "ax_ref"]
+             }
+@@ -751,5 +748,4 @@ final class Daemon {
+             }
+ 
+-            let settleTok = settlePrelude(pid: pid)
+             if inputMethod == "ax" {
+                 throw CUError.invalidArg("input_method=ax requires `ref`.")
+@@ -775,5 +771,4 @@ final class Daemon {
+                 method = "auto_key_events"
+             }
+-            settlePostlude(settleTok, budgetMs: settleMs)
+ 
+             switch TypeVerification.check(baseline: verifyBaseline, typed: text, pid: pid) {
+@@ -804,8 +799,5 @@ final class Daemon {
+             let key = try requireStr(req, "key")
+             let show = req.args.bool("show_cursor") ?? true
+-            let settleMs = req.args.int("settle_ms") ?? 600
+-            let settleTok = settlePrelude(pid: resolveSettlePid(req, ref: ref))
+             try AXBridge.press(ref: ref, key: key, store: store, showCursor: show)
+-            settlePostlude(settleTok, budgetMs: settleMs)
+             return ["pressed": key]
+ 
+@@ -818,9 +810,6 @@ final class Daemon {
+                 throw CUError.invalidArg("press_key requires `pid` or `bundle` of a running app.")
+             }
+-            let settleMs = req.args.int("settle_ms") ?? 600
+             let disabledMenu = EventDispatch.disabledMenuPath(for: combo, pid: pid)
+-            let settleTok = settlePrelude(pid: pid)
+             let delivery = try EventDispatch.pressKey(combo, pid: pid)
+-            settlePostlude(settleTok, budgetMs: settleMs)
+             // A chord has no readable side effect to verify, so report the
+             // delivery outcome instead of a flat "pressed". A suppressed chord
+@@ -871,5 +860,4 @@ final class Daemon {
+             // Codex: right-click / AXShowMenu. Accepts either a ref or a point.
+             let show = req.args.bool("show_cursor") ?? true
+-            let settleMs = req.args.int("settle_ms") ?? 600
+             if req.args.double("x") != nil {
+                 guard let pid = resolveActionPid(req) else {
+@@ -879,16 +867,12 @@ final class Daemon {
+                     throw CUError.invalidArg("perform_secondary_action --pixel requires both x and y")
+                 }
+-                let settleTok = settlePrelude(pid: pid)
+                 try AXBridge.clickAtPoint(
+                     at: p, pid: pid,
+                     button: .right, clickCount: 1, showCursor: show
+                 )
+-                settlePostlude(settleTok, budgetMs: settleMs)
+                 return ["opened_menu_at": ["x": p.x, "y": p.y]]
+             }
+             let ref = try requireStr(req, "ref")
+-            let settleTok = settlePrelude(pid: resolveSettlePid(req, ref: ref))
+             try AXBridge.performSecondaryAction(ref: ref, store: store, showCursor: show)
+-            settlePostlude(settleTok, budgetMs: settleMs)
+             return ["opened_menu": ref]
+ 
+@@ -919,11 +903,8 @@ final class Daemon {
+                 return CGPoint(x: tx, y: ty)
+             }()
+-            let settleMs = req.args.int("settle_ms") ?? 600
+-            let settleTok = settlePrelude(pid: pid)
+             try AXBridge.drag(
+                 from: fromP, to: toP,
+                 pid: pid, button: button, showCursor: show
+             )
+-            settlePostlude(settleTok, budgetMs: settleMs)
+             return ["dragged": [
+                 "from": ["x": fromP.x, "y": fromP.y],
+@@ -938,8 +919,5 @@ final class Daemon {
+                 throw CUError.invalidArg("missing \"value\"")
+             }
+-            let settleMs = req.args.int("settle_ms") ?? 600
+-            let settleTok = settlePrelude(pid: resolveSettlePid(req, ref: ref))
+             try AXBridge.setValue(ref: ref, value: value, store: store)
+-            settlePostlude(settleTok, budgetMs: settleMs)
+             return ["set": ref]
+ 
+@@ -950,7 +928,5 @@ final class Daemon {
+             let text = try requireStr(req, "text")
+             let selectionType = req.args.str("selection_type") ?? "text"
+-            let settleMs = req.args.int("settle_ms") ?? 300
+             let selectPid = resolveSettlePid(req, ref: ref)
+-            let settleTok = settlePrelude(pid: selectPid)
+             // Under the same focus guard as the click path: selecting text must
+             // never pull the user's frontmost window away.
+@@ -976,5 +952,4 @@ final class Daemon {
+                 try guardedSelect()
+             }
+-            settlePostlude(settleTok, budgetMs: settleMs)
+             return ["selected": text, "selection_type": selectionType]
+ 
+@@ -984,8 +959,5 @@ final class Daemon {
+             let pages = req.args.int("pages") ?? 1
+             let show = req.args.bool("show_cursor") ?? true
+-            let settleMs = req.args.int("settle_ms") ?? 600
+-            let settleTok = settlePrelude(pid: resolveSettlePid(req, ref: ref))
+             try AXBridge.scroll(ref: ref, direction: dir, pages: pages, store: store, showCursor: show)
+-            settlePostlude(settleTok, budgetMs: settleMs)
+             return ["scrolled": dir, "pages": pages]
+ 
+@@ -1670,7 +1642,5 @@ final class Daemon {
+     }
+ 
+-    /// Cheap scalar signature of the app's current UI state: combines AX
+-    /// element count with a quick CGImage pixel digest. Identical values
+-    /// across samples mean "content is no longer changing".
++    /// AX-only readiness, including during auto-launch.
+     private func signature(for app: NSRunningApplication) -> UInt64 {
+         var elementCount: UInt64 = 0
+@@ -1678,9 +1648,5 @@ final class Daemon {
+             elementCount = UInt64(axSubtreeCount(first.element, cap: 200))
+         }
+-        var pixelHash: UInt64 = 0
+-        if let wid = WindowList.topWindow(for: app.processIdentifier)?.id {
+-            pixelHash = UInt64(cheapWindowPixelHash(windowId: wid))
+-        }
+-        return (elementCount << 32) ^ pixelHash
++        return elementCount
+     }
+ 
+@@ -1702,77 +1668,4 @@ final class Daemon {
+     }
+ 
+-    /// A very cheap pixel hash of the given window — sample ~64 pixels
+-    /// across the captured CGImage. Good enough to spot "still loading"
+-    /// shimmer vs "content painted".
+-    private func cheapWindowPixelHash(windowId: CGWindowID) -> UInt32 {
+-        let opts: CGWindowListOption = [.optionIncludingWindow]
+-        guard let img = CGWindowListCreateImage(
+-            .null, opts, windowId,
+-            [.boundsIgnoreFraming, .nominalResolution]
+-        ) else { return 0 }
+-        guard let data = img.dataProvider?.data as Data? else { return 0 }
+-        var h: UInt32 = 0xDEAD_BEEF
+-        let count = data.count
+-        let step = max(1, count / 64)
+-        data.withUnsafeBytes { buf in
+-            var i = 0
+-            while i < count {
+-                h = (h &* 16777619) ^ UInt32(buf[i])
+-                i += step
+-            }
+-        }
+-        return h
+-    }
+-
+-    // MARK: - Post-action settle
+-    //
+-    // The MCP wrapper's `respond(summary, target)` takes a post-action
+-    // screenshot by calling get_app_state again. That call races the
+-    // target's own redraw — AXPerformAction / CGEventPostToPid return
+-    // as soon as the target's runloop has *accepted* the event, but
+-    // the visible effect (button depressed, menu opened, text echoed)
+-    // lands one vsync or more later. Without any settle, ~60% of post-
+-    // action screenshots capture the pre-click frame.
+-    //
+-    // Pattern: snap a cheap pixel hash of the target window BEFORE the
+-    // action; after the action returns, poll the same hash every 40ms
+-    // until it differs (content visibly changed), or a budget expires.
+-    // Best-effort — if we can't resolve a window id for the target pid,
+-    // or the hash fails, we skip the wait entirely.
+-
+-    /// Opaque handle paired between `settlePrelude` and `settlePostlude`.
+-    /// Empty (`windowId == nil`) when the pid couldn't be resolved to a
+-    /// CGWindow, in which case the postlude is a no-op.
+-    fileprivate struct SettleToken {
+-        let windowId: CGWindowID?
+-        let baselineHash: UInt32
+-    }
+-
+-    /// Capture a pre-action baseline of the target window's content
+-    /// hash. Call BEFORE running the mutating action; pair with
+-    /// `settlePostlude` after.
+-    fileprivate func settlePrelude(pid: pid_t?) -> SettleToken {
+-        guard let p = pid else { return SettleToken(windowId: nil, baselineHash: 0) }
+-        let wid: CGWindowID? = {
+-            mappingLock.lock(); defer { mappingLock.unlock() }
+-            return lastMapping[p]?.windowId ?? WindowList.topWindow(for: p)?.id
+-        }()
+-        guard let w = wid else { return SettleToken(windowId: nil, baselineHash: 0) }
+-        return SettleToken(windowId: w, baselineHash: cheapWindowPixelHash(windowId: w))
+-    }
+-
+-    /// Block until the target window's content has visibly changed
+-    /// versus the prelude baseline, or `budgetMs` elapses. No-op when
+-    /// the token is empty (prelude couldn't resolve a window).
+-    fileprivate func settlePostlude(_ token: SettleToken, budgetMs: Int = 600) {
+-        guard let w = token.windowId, token.baselineHash != 0, budgetMs > 0 else { return }
+-        let deadline = Date().addingTimeInterval(Double(budgetMs) / 1000.0)
+-        while Date() < deadline {
+-            let cur = cheapWindowPixelHash(windowId: w)
+-            if cur != 0 && cur != token.baselineHash { return }
+-            Thread.sleep(forTimeInterval: 0.04)
+-        }
+-    }
+-
+     /// Like `resolveActionPid` but falls back to looking up the pid
+     /// recorded for a ref in the ElementStore. Used only for the settle
+@@ -2109,18 +2002,4 @@ func runAsync<T>(timeout: TimeInterval = 30, _ body: @escaping () async throws -
+ }
+ 
+-/// Probe Screen Recording permission without stealing focus. Cheapest reliable
+-/// signal: a SCShareableContent enumeration succeeded (recently, via the
+-/// shared cache); failure means not authorized.
+-enum SCPermissionProbe {
+-    static func check() -> Bool {
+-        // Bounded like runAsync: a hung enumeration must not hold the
+-        // connection. Undecided in time → the last answer we had.
+-        let ok = (try? runAsync(timeout: 5) { await ShareableContentCache.shared.permissionGranted() }) ?? lastAnswer
+-        lastAnswer = ok
+-        return ok
+-    }
+-    private static var lastAnswer = false
+-}
+-
+ /// Routes AppKit's quit (a Quit Apple event, logout) through the daemon's own
+ /// shutdown, which restores the AX state it changed and removes the socket.

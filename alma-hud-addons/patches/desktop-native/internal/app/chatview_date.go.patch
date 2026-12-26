@@ -1,4 +1,3 @@
-diff --git a/desktop-native/internal/app/chatview_date.go b/desktop-native/internal/app/chatview_date.go
 --- a/desktop-native/internal/app/chatview_date.go
 +++ b/desktop-native/internal/app/chatview_date.go
 @@ -206,4 +206,7 @@ func cvLocaleTime(s string, loc *time.Location) string {

@@ -1,0 +1,9 @@
+--- a/desktop-native/third_party/mygo/internal/darwin/login.go
++++ b/desktop-native/third_party/mygo/internal/darwin/login.go
+@@ -57,5 +57,5 @@ func (a appController) SetOpenAtLogin(open bool, appID, name, arg string) error
+ 			return
+ 		}
+-		if !open && sendInt(svc, "status") == smNotRegistered {
++		if status := sendInt(svc, "status"); open && status == smEnabled || !open && status == smNotRegistered {
+ 			return
+ 		}

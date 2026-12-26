@@ -1,0 +1,14 @@
+--- a/electron/mobile-relay-client.ts
++++ b/electron/mobile-relay-client.ts
+@@ -24,4 +24,5 @@ export const E2E_ONLY_MESSAGE = 'This desktop only accepts end-to-end encrypted
+ 
+ export interface MobileRelayConfig {
++    phoneScreen?: boolean;
+     /** Relay server base URL, e.g. https://relay.example.com */
+     serverUrl: string;
+@@ -1053,4 +1054,5 @@ export class MobileRelayClient {
+             code: this.config.connectCode,
+             localPort: this.config.localPort,
++            phoneScreen: this.config.phoneScreen === true && !this.config.retired,
+             send: data => this.sendSocketMessage(id, data),
+             drain: async () => {

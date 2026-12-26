@@ -1,0 +1,32 @@
+--- a/electron/screen-live-phone-display.test.ts
++++ b/electron/screen-live-phone-display.test.ts
+@@ -88,4 +88,5 @@ vi.mock('./tools/computerUseManager', () => {
+         {
+             get: (_t, prop) => {
++                if (prop === 'forPhone') return () => computerUseManager;
+                 if (prop === 'isAvailable') return () => true;
+                 if (prop === 'sessionState') return async () => ({ locked: false });
+@@ -131,4 +132,12 @@ const { PHONE_DISPLAY_RELEASE_MS, parseFitParam } = await import('./screen-phone
+ 
+ class FakeWs extends EventEmitter {
++    constructor() {
++        super();
++        const tunnel = new PhoneTunnel();
++        tunnel.observe({ 'x-alma-device': 'test-device' });
++        const url = '/ws/screen';
++        admitPhone(this as unknown as WebSocket, { url, socket: { remoteAddress: '127.0.0.1' }, headers: tunnel.upgrade(url) } as any, () => true);
++        screenAccessChanged(true);
++    }
+     readonly OPEN = 1;
+     readyState = 1;
+@@ -759,2 +768,10 @@ describe('closing a window from the phone (screen-live)', () => {
+     });
+ });
++
++vi.mock('./screen-mac-chrome', () => ({ MacChromeControl: class { async read() { return null; } } }));
++
++vi.mock('./window-capture-native-host', () => ({
++    nativeScreenPrivacy: async () => ({}),
++    listNativeCaptureSources: async (types: string[]) => (await import('./headless/electron-shim')).desktopCapturer.getSources({ types }),
++}));
++import { admitPhone, screenAccessChanged, PhoneTunnel } from './phone-screen-access';

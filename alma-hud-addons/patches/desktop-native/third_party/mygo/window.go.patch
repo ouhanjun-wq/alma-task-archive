@@ -1,0 +1,13 @@
+--- a/desktop-native/third_party/mygo/window.go
++++ b/desktop-native/third_party/mygo/window.go
+@@ -2171,2 +2171,10 @@ func (w *Window) filesDropped(paths []string, x, y int) {
+ 	}
+ }
++
++// IsOccluded reports full occlusion when the underlying surface can detect it.
++func (w *Window) IsOccluded() bool {
++	return get(w, func(n platform.Window) bool {
++		surface, ok := n.Surface().(interface{ Occluded() bool })
++		return ok && surface.Occluded()
++	})
++}

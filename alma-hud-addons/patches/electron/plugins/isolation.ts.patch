@@ -1,4 +1,3 @@
-diff --git a/electron/plugins/isolation.ts b/electron/plugins/isolation.ts
 --- a/electron/plugins/isolation.ts
 +++ b/electron/plugins/isolation.ts
 @@ -15,4 +15,5 @@ import type { HookName } from './hooks';

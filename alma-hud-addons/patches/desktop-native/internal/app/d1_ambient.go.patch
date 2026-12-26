@@ -1,0 +1,16 @@
+--- a/desktop-native/internal/app/d1_ambient.go
++++ b/desktop-native/internal/app/d1_ambient.go
+@@ -30,6 +30,12 @@ func d1Active(c *ui.Context) bool { return c.WindowFocused() }
+ 
+ // d1ClockTickOf is the shared clock's tick for this window: 40ms (25 fps)
+-// while it is focused, 100ms (10 fps) behind another app.
++// while focused on AC, 100ms behind another app. Battery uses 15 and 5 fps.
+ func d1ClockTickOf(c *ui.Context) time.Duration {
++	if p3Battery() {
++		if d1Active(c) {
++			return time.Second / 15
++		}
++		return time.Second / 5
++	}
+ 	if d1Active(c) {
+ 		return p3ClockTick

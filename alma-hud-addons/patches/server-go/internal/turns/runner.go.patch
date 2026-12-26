@@ -1,0 +1,41 @@
+--- a/server-go/internal/turns/runner.go
++++ b/server-go/internal/turns/runner.go
+@@ -1098,4 +1098,5 @@ type turn struct {
+ 	rowMu               sync.Mutex
+ 	lastWrite           time.Time
++	lastRowBytes        int
+ 	pending             *ai.UIMessage // serialized only when written
+ 	pendingTimer        *time.Timer
+@@ -2818,5 +2819,18 @@ func (t *turn) writeStream(msg *ai.UIMessage, ended bool) {
+ 	t.latestSnapStorageID = t.p.ThreadID + "--" + msg.ID
+ 	t.rowDirty = true
+-	if ended || time.Since(t.lastWrite) >= rowWriteInterval {
++	interval := rowWriteInterval
++	// Reuse the last encoded length for structured payloads. Do not re-encode each delta.
++	size := 0
++	for i := range msg.Parts {
++		part := &msg.Parts[i]
++		size += len(part.Text) + len(part.URL)
++		if size > 256<<10 {
++			break
++		}
++	}
++	if size > 256<<10 || t.lastRowBytes > 256<<10 {
++		interval = 2500 * time.Millisecond
++	}
++	if ended || time.Since(t.lastWrite) >= interval {
+ 		if t.pendingTimer != nil {
+ 			t.pendingTimer.Stop()
+@@ -2829,5 +2843,5 @@ func (t *turn) writeStream(msg *ai.UIMessage, ended bool) {
+ 	t.pending = msg
+ 	if t.pendingTimer == nil {
+-		remaining := rowWriteInterval - time.Since(t.lastWrite)
++		remaining := interval - time.Since(t.lastWrite)
+ 		t.pendingTimer = time.AfterFunc(remaining, func() {
+ 			t.rowMu.Lock()
+@@ -2864,4 +2878,5 @@ func (t *turn) writeLocked(msg *ai.UIMessage, ended bool) bool {
+ 		}
+ 	}
++	t.lastRowBytes = len(body)
+ 	t.lastWrite = time.Now()
+ 	if wrote && t.latestSnap == msg {

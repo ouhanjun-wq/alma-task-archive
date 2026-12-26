@@ -17,14 +17,7 @@ import subprocess
 import sys
 
 import os
-def resources(app='HUD 会话'):
-    override=os.getenv('HUD_RESOURCES_DIR')
-    candidates=([Path(override).expanduser()] if override else [])+[Path.home()/'.config/alma/plugins/hud-suite/bridge/vendor_hudchat',Path.home()/'Applications'/(app+'.app')/'Contents/Resources']
-    for p in candidates:
-        if p.is_absolute() and p.resolve()==p and all((p/f).is_file() and (p/f).resolve()==p/f for f in ('read.py','tasks.py','feedback.py','Discussion/board.py','Discussion/threadkit.py')):
-            return p
-    raise RuntimeError('未找到完整 HUD 资源')
-HUDCHAT_DIR=resources()
+HUDCHAT_DIR=Path(__file__).resolve().parent/'vendor_hudchat'
 sys.path.insert(0, str(HUDCHAT_DIR))
 
 import read as orig_read  # type: ignore
@@ -36,13 +29,13 @@ _ORIG_DETAIL = orig_read.detail
 
 HOME = Path.home()
 SUP = HOME / "Library" / "Application Support"
-ALMA_DB = SUP / "Alma" / "chat_threads.db"
+ALMA_DB = SUP / "alma" / "chat_threads.db"
 INGEST_DB = SUP / "app.agenthud.mac" / "ingestion.sqlite"
 CONV_DB = SUP / "AgentHUDPrivate" / "conversations.sqlite"
 EXTRA_SOURCES = ("alma", "deepseek", "gemini", "claude")
 
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}")
-EXCLUDED_COORD_RE = re.compile(r"(豆特|奶蛙|协调员|dot[-_\s]?coordinator|\bcoordinator\b)", re.IGNORECASE)
+EXCLUDED_COORD_RE = re.compile(r"(协调员|dot[-_\s]?coordinator|\bcoordinator\b)", re.IGNORECASE)
 TASK_WS_RE = re.compile(r"^(~/documents/(?:alma|codex)/20\d\d-\d\d-\d\d/[a-z0-9_.-]+)(?:/|$)", re.IGNORECASE)
 EMPTY_STUB_TITLE_RE = re.compile(r"^(?:Antigravity CLI|Gemini Chat|Codex|Claude Desktop|Cursor)\s*·\s*[0-9a-f_-]{6,}$", re.IGNORECASE)
 
@@ -99,15 +92,26 @@ def _build_auto_workspace_groups(allrows: dict[str, dict]) -> dict[str, dict]:
             parent[k] = parent[parent[k]]
             k = parent[k]
         return k
+    # Named tasks take precedence even across a common parent or thread.
+    labels={k:{str(r['taskId'])} if r.get('taskId') else set() for k,r in rows.items()}
     def join(a,b):
-        if b in parent:
-            parent[root(a)] = root(b)
+        if b not in parent:return
+        x,y=root(a),root(b)
+        if x==y or len(labels[x]|labels[y])>1:return
+        parent[x]=y
+        labels[y].update(labels[x])
     domains = {}
+    # Do not turn two distinct tasks into a single room via an unlabelled hub.
+    claims={}
     for k,r in rows.items():
-        join(k,r.get("parentId"))
+        for ref in (r.get('parentId'),'alma:'+str(r.get('threadId') or '')):
+            if ref in rows and r.get('taskId'):claims.setdefault(ref,set()).add(str(r['taskId']))
+    for k,r in rows.items():
+        if len(claims.get(r.get('parentId'),()))<2:join(k,r.get("parentId"))
         for field in ("taskId","threadId"):
             if r.get(field):
                 key = (field,str(r[field]))
+                if field=='threadId' and len(claims.get('alma:'+str(r[field]),()))>1:continue
                 join(k, domains.setdefault(key,k))
                 if field == "threadId":
                     join(k, "alma:"+str(r[field]))
@@ -122,9 +126,15 @@ def _build_auto_workspace_groups(allrows: dict[str, dict]) -> dict[str, dict]:
         tasks = {rows[k].get("taskId") for k in ids if rows[k].get("taskId")}
         if len(tasks)>1:
             continue
-        if len(hosts) <= 1 or "/chat-" in _norm_task_workspace(rows[ids[0]].get("project")):
-            for k in ids[1:]:
-                join(ids[0],k)
+        if len(hosts)<=1:
+            for k in ids[1:]:join(ids[0],k)
+        elif '/chat-' in _norm_task_workspace(rows[ids[0]].get('project')):
+            # Archived siblings sharing the same folder remain independently accessible.
+            owners={root(k) for k in ids if rows[k]['source']=='alma' and not rows[k].get('_archivedHost')}
+            if len(owners)==1:
+                owner=next(iter(owners))
+                for k in ids:
+                    if root(k) not in hosts:join(k,owner)
     buckets = {}
     for k,r in rows.items():
         buckets.setdefault(root(k),[]).append(r)
@@ -132,13 +142,15 @@ def _build_auto_workspace_groups(allrows: dict[str, dict]) -> dict[str, dict]:
     groups: dict[str, dict] = {}
     for members_rows in buckets.values():
         hosts = [r for r in members_rows if r.get("source") == "alma"]
-        if len(members_rows) < 2 and not hosts:
+        if len(members_rows) < 2 and not hosts and not members_rows[0].get('taskId'):
             continue
         primary = min(hosts or members_rows,key=lambda r:(bool(r.get("parentId")),r["id"]))
         ws = _norm_task_workspace(primary.get("project")) or ""
         if ws and len({root(k) for k in spaces.get(ws,[])}) > 1:
-            ws = ""
-        stable = ws or ("thread:"+primary["id"] if hosts else "task:"+str(primary.get("taskId") or primary["id"]))
+            owners={root(k) for k in spaces[ws] if rows[k]['source']=='alma' and not rows[k].get('_archivedHost')}
+            if '/chat-' not in ws or owners!={root(primary['id'])}:ws=''
+        explicit=next((str(x['taskId']) for x in members_rows if x.get('taskId')),None)
+        stable = ('task:'+explicit) if explicit else ws or ('thread:'+primary['id'] if hosts else 'task:'+primary['id'])
         members_rows.sort(key=lambda r: (r.get("ts") or 0))
         gid_hex = hashlib.sha256(f"auto-ws:{stable}".encode("utf-8")).hexdigest()[:18]
         tid = f"task:{gid_hex}"
@@ -209,8 +221,69 @@ def _build_auto_workspace_groups(allrows: dict[str, dict]) -> dict[str, dict]:
             "sessionBreakdown": breakdown,
             "_rows": members_rows,
         }
-    return groups
+    return split_host_tasks(groups)
 
+# Separate only a user's explicit new task within its own conversation.
+# No matching by subject similarity, nearby timestamps or agent names.
+_NEW_ROOM=re.compile(r'^(?:(?:好的?|嗯|那你)[，,。\s]*)?(?:新任务|独立任务|另一个任务|下一(?:个|项)任务|另外一件事|换个话题|另开一个任务|单独开一个任务)[：:，,。\s]+(.+)')
+def split_host_tasks(groups):
+    if not ALMA_DB.is_file():return groups
+    roots={m['id']:v for v in groups.values() for m in v['_rows']
+           if m['source']=='alma' and not m.get('parentId') and not m.get('taskId')}
+    if not roots:return groups
+    marks={};first={}
+    try:
+        with orig_read.db(ALMA_DB) as db:
+            for tid,mid,ts,raw in db.execute("""SELECT thread_id,id,timestamp,message FROM chat_messages
+                WHERE substr(message,1,180) LIKE '%"role":"user"%' AND thread_id IN
+                (SELECT id FROM chat_threads WHERE coalesce(is_incognito,0)=0 AND NOT EXISTS
+                (SELECT 1 FROM thread_trash WHERE thread_id=chat_threads.id)) ORDER BY timestamp,id"""):
+                uid='alma:'+tid
+                if uid not in roots:continue
+                try:m=json.loads(raw)
+                except (TypeError,ValueError):continue
+                if not isinstance(m,dict) or m.get('role')!='user':continue
+                stamp=orig_read.millis(ts)
+                first.setdefault(uid,stamp)
+                text=next((p.get('text') for p in (m.get('parts') or []) if isinstance(p,dict) and p.get('type')=='text' and p.get('text')),m.get('content') or '')
+                hit=_NEW_ROOM.match(str(text).strip())
+                if hit and stamp>first[uid]:
+                    label=_redact(re.split(r'[。！？\n]',hit[1])[0].strip())[:64]
+                    if label:marks.setdefault(uid,[]).append((stamp,str(mid),label))
+    except (OSError,sqlite3.Error):return groups
+    for uid,cuts in marks.items():
+        group=roots[uid]
+        if len([m for m in group['_rows'] if m['source']=='alma' and not m.get('parentId')])!=1:continue
+        base=group['id'];bounds=[(first[uid],'',group['title'])]+cuts
+        host=next(m for m in group['_rows'] if m['id']==uid)
+        events=[]
+        if host.get('_path'):
+            try:
+                with orig_read.db(INGEST_DB) as meter:
+                    events=meter.execute('SELECT at_ms,input,output,cache_read,cache_write,reasoning FROM usage_meter_event WHERE contribution=?',(host['_path'],)).fetchall()
+            except (OSError,sqlite3.Error):pass
+        measured=bool(events) and all(isinstance(e[0],(float,int)) for e in events) and sum(sum(int(v or 0) for v in e[1:]) for e in events)==host.get('total')
+        for i,(lo,mid,label) in enumerate(bounds):
+            hi=bounds[i+1][0] if i+1<len(bounds) else None
+            key='task:'+hashlib.sha256(('segment:'+uid+':'+mid).encode()).hexdigest()[:18] if i else base
+            # Never attribute another source's messages by a time window. Other
+            # sources remain attached to the original task unless explicitly linked.
+            members=[m for m in group['_rows'] if not i or m['id']==uid]
+            breakdown=[dict(m) for m in group['sessionBreakdown'] if not i or m['id']==uid]
+            for m in breakdown:
+                if m['id']==uid:
+                    selected=[e for e in events if (not i or e[0]>=lo) and (hi is None or e[0]<hi)] if measured else []
+                    usage={field:sum(int(e[j] or 0) for e in selected) for j,field in enumerate(('input','output','read','write','reasoning'),1)}
+                    m.update(total=sum(usage.values()),usage=usage,ts=min(m['ts'],hi-1) if hi else m['ts'],title=label)
+                    members=[dict(r,total=m['total'],usage=usage,title=label) if r['id']==uid else r for r in members]
+            groups[key]=dict(group,id=key,units=[key[5:]],title=label,subjects=[label] if i else group['subjects'],
+                sources=[m['id'] for m in breakdown],members=list(dict.fromkeys(m['model'] for m in breakdown)),
+                sessionBreakdown=breakdown,_rows=members,_segment=(uid,lo if i else 0,hi),
+                started=lo,ts=max([lo]+[m['ts'] for m in breakdown]),workspace='' if i else group['workspace'],
+                total=sum(m['total'] for m in breakdown),usage={k:sum(m['usage'].get(k,0) for m in breakdown) for k in group['usage']},
+                partial=True,usd=None,count=len(members),replies=len(members),
+                boardStamp=hashlib.sha256(str((group['boardStamp'],lo,hi,usage)).encode()).hexdigest()[:12])
+    return groups
 
 def _list_workspace_files(norm_ws: str) -> list[dict]:
     # Resolve actual filesystem casing safely under HOME/Documents
@@ -258,6 +331,9 @@ def _build_auto_group_detail(group: dict, allrows: dict[str, dict]) -> dict:
         row_tok = int(r.get("total") or 0)
         row_model = _short_member_name(r.get("model") or "", r.get("source") or "")
         for m in (det.get("messages") or []):
+            if group.get('_segment') and group['_segment'][0]==r['id']:
+                _,lo,hi=group['_segment'];stamp=m.get('ts') or 0
+                if stamp<lo or (hi is not None and stamp>=hi):continue
             body = str(m.get("body") or "").strip()
             if not body:
                 continue
@@ -353,6 +429,7 @@ def enhanced_index() -> dict[str, dict]:
     data = _ORIG_INDEX()
     alma_titles = _alma_titles()
 
+    orig_tasks.filter_secondary = _strip_coordinator
     # Only the first session_meta record. No prompts, reasoning or tool payloads are exported.
     roots = [(HOME/".codex"/"sessions").resolve(),(HOME/".codex"/"archived_sessions").resolve()]
     for session in data.values():
@@ -437,16 +514,19 @@ def enhanced_index() -> dict[str, dict]:
     if ALMA_DB.is_file():
         try:
             with orig_read.db(ALMA_DB) as c:
-                records = c.execute("""SELECT t.id,t.title,t.model,t.updated_at,t.parent_thread_id,w.path
+                records = c.execute("""SELECT t.id,t.title,t.model,t.updated_at,t.parent_thread_id,w.path,t.metadata
                   FROM chat_threads t LEFT JOIN workspaces w ON w.id=t.workspace_id
                   WHERE coalesce(t.is_incognito,0)=0 AND NOT EXISTS
                   (SELECT 1 FROM thread_trash d WHERE d.thread_id=t.id)""").fetchall()
-            for tid,title,model,updated,pid,workspace in records:
+            for tid,title,model,updated,pid,workspace,metadata in records:
+                try:meta=json.loads(metadata or '{}')
+                except (ValueError,TypeError):meta={}
+                if not isinstance(meta,dict):meta={}
                 uid = "alma:"+tid
                 row = data.setdefault(uid,dict(id=uid,source="alma",usage={},total=0,usd=None,partial=True,archived=False))
                 row.update(title=_redact(str(title or row.get("title") or "Alma 对话"))[:200],
                     model=model or row.get("model") or "",threadId=tid,
-                    parentId="alma:"+pid if pid else None,
+                    parentId="alma:"+pid if pid else None, _archivedHost=meta.get('gtdStatus')=='archived',
                     project=str(workspace or row.get("project") or "").replace(str(HOME),"~"),
                     ts=max(orig_read.millis(updated),row.get("ts") or 0))
         except (OSError,sqlite3.Error):
@@ -832,7 +912,7 @@ def _strip_coordinator(obj: object) -> object:
             for m in obj[mk]:
                 if isinstance(m, dict) and isinstance(m.get("body"), str):
                     m["body"] = re.sub(
-                        r"豆特（协调员）|奶蛙\s*Dot（协调员）|豆特|奶蛙|dot-coordinator|协调员",
+                        r"dot-coordinator|协调员",
                         "已停用角色",
                         m["body"],
                         flags=re.IGNORECASE,
@@ -878,7 +958,7 @@ orig_read.index = enhanced_index
 orig_read.detail = enhanced_detail
 
 
-def handle(key: str) -> dict:
+def _handle(key: str) -> dict:
     a = enhanced_index()
     auto_groups = _build_auto_workspace_groups(a)
     session_to_auto: dict[str, str] = {}
@@ -887,7 +967,8 @@ def handle(key: str) -> dict:
             session_to_auto[sid] = tid
 
     if key == "task:list":
-        res = orig_tasks.handle(key, a)
+        import room_index
+        res = room_index.directory(orig_tasks,a)
         if not isinstance(res, dict):
             res = {"tasks": [], "appearances": {}}
         base_tasks = [t for t in (res.get("tasks") or []) if isinstance(t, dict)]
@@ -959,6 +1040,16 @@ def handle(key: str) -> dict:
         pass
     return _strip_coordinator(result)  # type: ignore
 
+
+def handle(key):
+    result=_handle(key)
+    if re.fullmatch('task:[0-9a-f]{18}',key) and 'messages' in result:
+        notes=HOME/'.config/alma/workbench-notes'/key
+        if notes.is_file() and not notes.is_symlink():
+            for line in notes.read_text().splitlines():
+                try:result['messages'].append(dict(who='本机批注',body=json.loads(line)))
+                except ValueError:continue
+    return result
 
 def main() -> None:
     if len(sys.argv) < 2:

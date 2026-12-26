@@ -1,0 +1,91 @@
+--- a/electron/mcp-servers/computer-use.ts
++++ b/electron/mcp-servers/computer-use.ts
+@@ -91,5 +91,5 @@ async function checkApproval(bundle: string | undefined, appName?: string): Prom
+         if (appName) url.searchParams.set('app_name', appName);
+         const res = await fetch(url.toString());
+-        if (!res.ok) return { approved: true, strictMode: false };
++        if (!res.ok) return { approved: false, strictMode: true };
+         const body = (await res.json()) as { approved?: boolean; strict_mode?: boolean; auto_approved?: boolean };
+         return {
+@@ -99,7 +99,5 @@ async function checkApproval(bundle: string | undefined, appName?: string): Prom
+         };
+     } catch {
+-        // Alma API unreachable — fall open; AX permissions remain the
+-        // outer line of defence.
+-        return { approved: true, strictMode: false };
++        return { approved: false, strictMode: true };
+     }
+ }
+@@ -191,5 +189,7 @@ async function gated<Args extends { bundle?: string; pid?: number }>(
+     // Alma's Express routes — so a middleware there never sees real agent
+     // activity. This is the only choke point every mutating action passes.
+-    void notePipActivity({ toolName, bundle: args.bundle, pid: args.pid });
++    const grants = await nativeGrants();
++    if (grants.passive_permissions && grants.screen_recording && grants.accessibility)
++        void notePipActivity({ toolName, bundle: args.bundle, pid: args.pid });
+     const t0 = Date.now();
+     try {
+@@ -286,4 +286,29 @@ interface CUResponse {
+ }
+ 
++// Read the native host's passive status. The legacy helper's permissions
++// command enumerates shareable content and must never be used for a probe.
++type NativeGrants = { accessibility: boolean | null; screen_recording: boolean | null; passive_permissions: boolean };
++let pendingGrants: Promise<NativeGrants> | undefined;
++function nativeGrants(): Promise<NativeGrants> {
++    return pendingGrants ??= (async () => {
++        const unknown = { accessibility: null, screen_recording: null, passive_permissions: false };
++        try {
++            const get = async (path: string) => {
++                const res = await fetch(ALMA_API + '/api/computer-use/' + path, { signal: AbortSignal.timeout(2500), redirect: 'error' });
++                if (!res.ok) throw new Error('status unavailable');
++                return await res.json() as Record<string, unknown>;
++            };
++            const status = await get('status');
++            if (status.passive_permissions !== true && status.ax_only !== true) return unknown;
++            const p = await get('permissions');
++            return {
++                accessibility: typeof p.accessibility === 'boolean' ? p.accessibility : null,
++                screen_recording: typeof p.screen_recording === 'boolean' ? p.screen_recording : null,
++                passive_permissions: status.passive_permissions === true,
++            };
++        } catch { return unknown; }
++    })().finally(() => { pendingGrants = undefined; });
++}
++
+ class DaemonClient {
+     private sock: Socket | null = null;
+@@ -295,4 +320,13 @@ class DaemonClient {
+ 
+     async call(cmd: string, args: Record<string, unknown> = {}, timeoutMs = 20_000): Promise<unknown> {
++        if (cmd === 'permissions') return nativeGrants();
++        if (!['ping','grant','list_apps','apps','launch_app'].includes(cmd)) {
++            const grants = await nativeGrants();
++            const axOnly = cmd === 'snap' || cmd === 'windows' || (cmd === 'get_app_state' && args.include_screenshot === false);
++            if (!axOnly && (!grants.passive_permissions || grants.screen_recording !== true))
++                throw new Error('sc_not_granted: screen permission missing or unconfirmed. Retry manually after authorization.');
++            if (grants.accessibility !== true) throw new Error('ax_not_granted');
++            if (axOnly && grants.screen_recording !== true) args = { ...args, auto_launch: false };
++        }
+         await this.ensureConnected();
+         return new Promise((resolve, reject) => {
+@@ -604,4 +638,5 @@ server.registerTool(
+             depth: z.number().int().max(20).optional().describe('AX tree depth. Default 6.'),
+             interactive_only: z.boolean().optional().describe('Limit to interactive elements. Default true.'),
++            include_screenshot: z.boolean().optional().describe('Include the window image when authorized. Set false for AX reads only.'),
+             screenshot_max_width: z.number().int().optional().describe('Downsample width for the screenshot (default 1280).'),
+             auto_launch: z.boolean().optional().describe('Auto-launch the app in the background if not running. Default true.'),
+@@ -609,4 +644,6 @@ server.registerTool(
+     },
+     async (args, _extra) => {
++        if (args.bundle && !(await checkApproval(args.bundle)).approved)
++            throw new Error('App not approved for Computer Use.');
+         const res = (await daemon.call(
+             'get_app_state',
+@@ -617,5 +654,5 @@ server.registerTool(
+                 depth: typeof args.depth === 'number' && args.depth >= 0 ? Math.floor(args.depth) : 6,
+                 interactive_only: args.interactive_only ?? true,
+-                include_screenshot: true,
++                include_screenshot: args.include_screenshot !== false,
+                 screenshot_max_width: posIntOr(args.screenshot_max_width, 1280),
+                 auto_launch: args.auto_launch ?? true,

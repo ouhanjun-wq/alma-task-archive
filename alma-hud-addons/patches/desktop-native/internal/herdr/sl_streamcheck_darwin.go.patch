@@ -1,0 +1,18 @@
+--- a/desktop-native/internal/herdr/sl_streamcheck_darwin.go
++++ b/desktop-native/internal/herdr/sl_streamcheck_darwin.go
+@@ -106,4 +106,7 @@ func slLoadSC() error {
+ // another display.
+ func slStartChecked(o SlCaptureOptions) (SlCapture, error) {
++	if SlCaptureGranted == nil || !SlCaptureGranted() {
++		return nil, errors.New("screen_permission_required")
++	}
+ 	if o.DisplayID != 0 && o.probe[2] == 0 && !slStreamShowsDisplay(o.DisplayID) {
+ 		return nil, fmt.Errorf("display %d: %w", o.DisplayID, ErrSlStreamElsewhere)
+@@ -172,4 +175,7 @@ func slSCSize(w, h float64) (int, int) {
+ // pixel of the screen, unlike the stream's.
+ func slStill(id uint32, w, h int) []byte {
++	if SlCaptureGranted == nil || !SlCaptureGranted() {
++		return nil
++	}
+ 	s := &slSC
+ 	img := s.createImage(id)

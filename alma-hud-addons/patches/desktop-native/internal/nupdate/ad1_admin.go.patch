@@ -1,0 +1,9 @@
+--- a/desktop-native/internal/nupdate/ad1_admin.go
++++ b/desktop-native/internal/nupdate/ad1_admin.go
+@@ -46,5 +46,5 @@ var ad1WorkRoot = func() (string, error) {
+ 		return "", err
+ 	}
+-	return filepath.Join(dir, "com.yetone.alma.update"), nil
++	return filepath.Join(dir, "com.yetone.alma.update.noindex"), nil
+ }
+ 

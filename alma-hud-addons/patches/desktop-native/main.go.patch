@@ -1,4 +1,3 @@
-diff --git a/desktop-native/main.go b/desktop-native/main.go
 --- a/desktop-native/main.go
 +++ b/desktop-native/main.go
 @@ -25,4 +25,15 @@ import (

@@ -1,0 +1,11 @@
+--- a/desktop-native/internal/app/sl_screen_darwin.go
++++ b/desktop-native/internal/app/sl_screen_darwin.go
+@@ -3,4 +3,8 @@
+ package app
+ 
++import "github.com/yetone/alma/desktop-native/internal/herdr"
++
++func init() { herdr.SlCaptureGranted = permScreenGranted }
++
+ // slScreenAccess is systemPreferences.getMediaAccessStatus('screen') ===
+ // 'granted' (Screen Recording), known on macOS only.

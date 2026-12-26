@@ -1,0 +1,57 @@
+--- a/desktop-native/internal/app/bz_focus.go
++++ b/desktop-native/internal/app/bz_focus.go
+@@ -51,9 +51,44 @@ func (a *App) bzRevealLoop() {
+ 	tk := time.NewTicker(bzRevealPoll)
+ 	defer tk.Stop()
++	var previous mygo.Point
++	var focused, seen bool
+ 	for range tk.C {
++		if a.win.IsDestroyed() {
++			return
++		}
++		nowFocused := a.win.IsFocused()
++		if !seen || focused != nowFocused {
++			if nowFocused {
++				tk.Reset(bzRevealPoll)
++			} else {
++				tk.Reset(250 * time.Millisecond)
++			}
++		}
+ 		pt := mygo.Screen.CursorScreenPoint()
++		same := seen && previous == pt && focused == nowFocused
++		previous, focused, seen = pt, nowFocused, true
++		if same {
++			// Check mode exit without invalidating the window.
++			stop := make(chan bool, 1)
++			a.win.Post(func() {
++				done := !a.bpFocusActive()
++				if done {
++					z := a.bzS()
++					z.reveal.running, z.reveal.near = false, false
++				}
++				stop <- done
++			})
++			select {
++			case done := <-stop:
++				if done {
++					return
++				}
++			case <-time.After(time.Second):
++			}
++			continue
++		}
+ 		cb := a.win.ContentBounds()
+ 		stop := make(chan bool, 1)
+-		a.update(func() {
++		a.win.Post(func() {
+ 			z := a.bzS()
+ 			r := &z.reveal
+@@ -68,7 +103,5 @@ func (a *App) bzRevealLoop() {
+ 			if near != r.near {
+ 				r.near = near
+-				if a.win != nil {
+-					a.win.Invalidate()
+-				}
++				a.updateMainOnly(func() {})
+ 			}
+ 			stop <- false

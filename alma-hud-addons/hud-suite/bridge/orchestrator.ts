@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { spawnSync } from 'node:child_process';
+import type { HudChatClient } from './hudChatClient';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -118,8 +118,6 @@ export interface SharedContextPayload {
 
 const RUNS_FILE = path.join(HOME, '.config', 'alma', 'plugin-runtime', 'hud-suite-runs.json');
 const ALMA_MEMORY_MD = path.join(HOME, '.config', 'alma', 'MEMORY.md');
-const ALMA_DB = path.join(HOME, 'Library', 'Application Support', 'alma', 'chat_threads.db');
-const PYTHON_BIN = '/usr/bin/python3';
 
 function extractMemoryHighlights(): { section: string; text: string }[] {
   try {
@@ -144,31 +142,6 @@ function extractMemoryHighlights(): { section: string; text: string }[] {
   } catch {
     return [];
   }
-}
-
-function readRecentAlmaThreads(limit = 6): SharedContextPayload['activeThreads'] {
-  if (!fs.existsSync(ALMA_DB)) return [];
-  const py = `
-import sqlite3, json, sys, urllib.parse
-db = sys.argv[1]
-lim = int(sys.argv[2])
-uri = 'file:' + urllib.parse.quote(db) + '?mode=ro'
-c = sqlite3.connect(uri, uri=True, timeout=0.6)
-c.execute('PRAGMA query_only=ON')
-rows = c.execute("SELECT id, title, coalesce(model,''), coalesce(is_generating,0), updated_at FROM chat_threads ORDER BY updated_at DESC LIMIT ?", (lim,)).fetchall()
-c.close()
-print(json.dumps([{'id':str(r[0]),'title':str(r[1] or '')[:90],'model':str(r[2] or ''),'isGenerating':bool(r[3]),'updatedAt':str(r[4] or '')} for r in rows], ensure_ascii=False))
-`;
-  try {
-    const res = spawnSync(PYTHON_BIN, ['-IB', '-c', py, ALMA_DB, String(limit)], {
-      encoding: 'utf8',
-      timeout: 3000,
-    });
-    if (res.status === 0 && res.stdout) {
-      return redactDeep(JSON.parse(res.stdout), true);
-    }
-  } catch {}
-  return [];
 }
 
 function listTaskArtifacts(taskId: string | null): SharedContextPayload['taskArtifacts'] {
@@ -237,8 +210,10 @@ export class ModelOrchestrator extends EventEmitter {
   private revision = '';
   private history: {versionKey:string; taskKey:string; version:string; requestId:string; key:string}[] = [];
 
-  constructor(opts?: { desktopRelay?: DesktopRelayBridge; adapter?: SwarmAdapter; runsFile?: string | null; timeoutMs?: number }) {
+  private hudChat?: HudChatClient;
+  constructor(opts?: { hudChat?: HudChatClient; desktopRelay?: DesktopRelayBridge; adapter?: SwarmAdapter; runsFile?: string | null; timeoutMs?: number }) {
     super();
+    this.hudChat=opts?.hudChat;
     this.file = opts?.runsFile === undefined ? RUNS_FILE : opts.runsFile;
     // Allow the host's normal 90 x 2s reply poll to finish before timing out.
     this.timeoutMs = opts?.timeoutMs ?? 210000;
@@ -303,19 +278,19 @@ export class ModelOrchestrator extends EventEmitter {
     }
   }
 
-  private snapshot() {
+  private snapshot(current?:any[]) {
     let inventory: readonly VerifiedModel[] = [], quotas: any[] = [];
     try {
       const models = this.adapter?.inventory();
       if (Array.isArray(models) && models.length <= 64) inventory = models;
-      const q = this.getQuotasFn?.();
+      const q = current ?? this.getQuotasFn?.();
       if (Array.isArray(q)) quotas = q;
     } catch { inventory = []; }
     return {inventory, quotas};
   }
 
-  getRouting(taskType: RouteTaskType = 'general', allowPayPerUse = false): RoutingSnapshot {
-    const {inventory, quotas} = this.snapshot();
+  getRouting(taskType: RouteTaskType = 'general', allowPayPerUse = false,current?:any[]): RoutingSnapshot {
+    const {inventory, quotas} = this.snapshot(current);
     return forSelector(routingFor(['general','fast','code','design','review'].includes(taskType) ? taskType : 'general',
       allowPayPerUse === true, inventory, quotas, Date.now()));
   }
@@ -531,10 +506,10 @@ export class ModelOrchestrator extends EventEmitter {
     return { nodes, edges };
   }
 
-  getSharedContext(taskId?: string | null): SharedContextPayload {
+  async getSharedContext(taskId?: string | null): Promise<SharedContextPayload> {
     const validTask = taskId && validateTaskId(taskId) ? taskId : null;
     const memoryHighlights = extractMemoryHighlights();
-    const activeThreads = readRecentAlmaThreads(6);
+    const activeThreads = ((await this.hudChat?.getActiveAlmaTurns(6).catch(()=>[])) || []).map(({id,title,model,isGenerating,updatedAt})=>({id,title:title.slice(0,90),model,isGenerating,updatedAt}));
     const taskArtifacts = listTaskArtifacts(validTask);
     const recentRuns = this.getRuns().slice(0, 5).map((r) => ({
       id: r.id,

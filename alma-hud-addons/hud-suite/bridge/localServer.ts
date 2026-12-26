@@ -10,7 +10,7 @@ import type { DispatchParams } from './swarmRouting';
 import type { ModelOrchestrator } from './orchestrator';
 import { HOME, safeReadTextPacket, validateSessionId, validateTaskId } from './sanitize';
 
-const HUDCHAT_ORIG_DIR = [process.env.HUD_RESOURCES_DIR,path.join(HOME,'.config/alma/plugins/hud-suite/bridge/vendor_hudchat'),path.join(HOME,'Applications/HUD 会话.app/Contents/Resources')].find((p):p is string=>!!p&&path.isAbsolute(p)&&['index.html','chat.js','read.py','Discussion/board.py'].every(f=>fs.existsSync(path.join(p,f))))!;
+const HUDCHAT_ORIG_DIR = path.join(HOME,'.config/alma/plugins/hud-suite/bridge/vendor_hudchat');
 const HUDCHAT_STATIC_ALLOWLIST = new Set([
   'style.css', 'studio.css', 'ink.css', 'family.css', 'groups.css',
   'icons.js', 'marked.js', 'typography.js', 'dashboard.js', 'chat.js', 'studio.js', 'groups.js',
@@ -41,6 +41,7 @@ export function dispatchParams(input: any): DispatchParams {
 
 export interface LocalServerOptions {
   liveUsage?: () => unknown;
+  meterHealth?: () => string;
   dispatchGoalRuns?: () => unknown[];
   currentThreadId?: () => string;
   currentScope?: () => string;
@@ -62,7 +63,9 @@ export class LocalServer {
   private mini?:ChildProcess;
   private toggleReader(){
     if(this.mini){this.mini.kill();this.mini=undefined;return false}
-    const child=spawn(path.join(this.opts.webDir,'../bridge/HUDReader.app/Contents/MacOS/HUDInbox'),[],{stdio:['pipe','pipe','ignore']});
+    const child=spawn(path.join(this.opts.webDir,'../bridge/Reader'),[],{stdio:['pipe','pipe','ignore']});
+    child.stdin?.on('error',()=>{});
+    child.stdin?.write(this.getBaseUrl()+'/hudchat/index.html?mini=1&token='+encodeURIComponent(this.token)+'\n');
     this.mini=child;
     const clear=()=>{if(this.mini===child)this.mini=undefined};
     child.on('exit',clear);child.on('error',clear);
@@ -112,7 +115,10 @@ export class LocalServer {
       void this.handleRequest(req, res);
     });
 
-    this.widgetTimer=setInterval(()=>void this.opts.hudChat.refreshWidget().catch(()=>{}),300000);
+    this.widgetTimer=setInterval(()=>{
+      if(!this.opts.aggregator.deferWidget())void this.opts.hudChat.refreshWidget().catch(()=>{});
+    },300000);
+    this.widgetTimer.unref();
     this.deltaHandler = (delta: any) => {
       this.broadcast('delta', { ...delta, currentThreadId: this.opts.currentThreadId?.() || '', currentScope: this.opts.currentScope?.() || '', dispatchGoalRuns:this.opts.dispatchGoalRuns?.() || [] });
     };
@@ -263,8 +269,8 @@ export class LocalServer {
       motion: cfg.motion || 'auto',
       mini: url.searchParams.get('mini') === '1',
     }).replace(/</g, '\\u003c')};</script>
-<script src="/hudchat/hudchat-shim.js?token=${tokQ}"></script>
-<link rel="stylesheet" href="/hudchat/hudchat-embed.css?token=${tokQ}">`;
+
+`;
 
     html = html.replace('</head>', `${bootScript}\n</head>`);
     res.writeHead(200, {
@@ -283,7 +289,7 @@ export class LocalServer {
     const url = new URL(req.url || '/', `http://127.0.0.1:${this.port}`);
 
     if (url.pathname === '/api/health') {
-      this.sendJson(res, 200, { ok: true, connection: this.opts.aggregator.getConnectionInfo() });
+      this.sendJson(res, 200, { ok: true, connection: this.opts.aggregator.getConnectionInfo(), meter:this.opts.meterHealth?.(), streamConnected:this.sseClients.size>0 });
       return;
     }
 
@@ -454,7 +460,7 @@ export class LocalServer {
       if (url.pathname === '/api/shared-context') {
         const taskId = url.searchParams.get('taskId') || null;
         const ctx = this.opts.orchestrator
-          ? this.opts.orchestrator.getSharedContext(taskId)
+          ? await this.opts.orchestrator.getSharedContext(taskId)
           : { deduplicated: true, source: 'alma-native+task-artifacts', memoryHighlights: [], activeThreads: [], taskArtifacts: [], recentRuns: [], note: 'unavailable' };
         this.sendJson(res, 200, ctx);
         return;
@@ -487,7 +493,7 @@ export class LocalServer {
         const key = String(body?.key || '');
         if (op === 'readPacket') {
           const pkt = safeReadTextPacket(key);
-          this.sendJson(res, 200, pkt.ok ? { ok: true, content: pkt.content, name: pkt.name, size: pkt.size } : { ok: false, error: pkt.error });
+          this.sendJson(res, 200, pkt.ok===true ? { ok: true, content: pkt.content, name: pkt.name, size: pkt.size } : { ok: false, error: pkt.error });
           return;
         }
         const out = await this.opts.hudChat.runHudChatOp(op, key);
@@ -515,7 +521,7 @@ export class LocalServer {
       if (url.pathname === '/api/packet') {
         const p = url.searchParams.get('path') || '';
         const resPacket = safeReadTextPacket(p);
-        if (!resPacket.ok) { this.sendJson(res, resPacket.status, { error: resPacket.error }); return; }
+        if (resPacket.ok===false) { this.sendJson(res, resPacket.status, { error: resPacket.error }); return; }
         this.sendJson(res, 200, resPacket);
         return;
       }

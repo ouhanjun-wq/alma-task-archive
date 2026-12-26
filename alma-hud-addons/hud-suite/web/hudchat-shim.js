@@ -11,7 +11,7 @@
   const SHIM = window.__HUDCHAT_SHIM__ || { token: '', palette: 'linen', theme: 'auto', motion: 'auto', mini: false };
   const TOKEN = SHIM.token || '';
   const tokQ = encodeURIComponent(TOKEN);
-  const EXCLUDED_RE = /豆特|奶蛙|协调员|dot[-_\s]?coordinator|\bcoordinator\b/i;
+  const EXCLUDED_RE = /协调员|dot[-_\s]?coordinator|\bcoordinator\b/i;
 
   function apiPost(body) {
     return fetch('/api/hudchat?token=' + tokQ, {
@@ -75,6 +75,66 @@
   sysReduced?.addEventListener?.('change', applyPrefs);
 
   // Intercept original Swift WKScriptMessageHandler bridge BEFORE chat.js executes
+  // Keep only a short-lived, same-view read. Never persist discussion bodies.
+  const recent=new Map(), pendingLoads=new Set();
+  let warmTimer=0,warmRequest=null,revision=0;
+  const fingerprint=g=>JSON.stringify([g.id,g.ts,g.boardStamp,g.eventStamp,g.sources,g.aliases]);
+  const privatePane=()=>!paneActive||document.hidden||document.body?.matches('.locked,.protected');
+  function clearRooms(){clearTimeout(warmTimer);recent.clear();warmRequest=null;revision++}
+  window.hudStopWarm=()=>clearTimeout(warmTimer);
+  window.hudCheckRooms=list=>{
+    for(const [k,v] of recent){
+      const record=list.find(g=>g.id===k)
+      if(!record||fingerprint(record)!==v.stamp)recent.delete(k)
+    }
+  };
+  function rememberRoom(res,at){
+    if(at!==revision||privatePane()||!res?.task?.autoGrouped||res.messages?.some(m=>m.privateNote))return
+    const k=res.task.id;
+    const text=JSON.stringify(res);
+    if(text.length>4000000)return;
+    recent.delete(k);
+    const entry={stamp:fingerprint(res.task),text,until:Date.now()+12000};
+    recent.set(k,entry);
+    while(recent.size>2)recent.delete(recent.keys().next().value);
+    setTimeout(()=>{if(recent.get(k)===entry)recent.delete(k)},12050);
+  }
+  window.hudWarmRoom=g=>{
+    clearTimeout(warmTimer);
+    if(!g?.autoGrouped||privatePane()||g.id===current?.id||recent.has(g.id)||pendingLoads.has(g.id))return
+    warmTimer=setTimeout(()=>{
+      if(privatePane()||warmRequest||pendingLoads.has(g.id)||g.id===current?.id||recent.has(g.id))return
+      const at=revision,task=g.id;
+      const item=warmRequest={key:task,request:apiPost({op:'load',key:task}).catch(()=>null)};
+      item.request.then(res=>{
+        if(warmRequest!==item)return;
+        warmRequest=null;
+        if(res?.task&&fingerprint(g)===fingerprint(res.task))rememberRoom(res,at)
+      });
+    },140);
+  };
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearRooms()});
+  document.addEventListener('click',e=>{if(e.target.closest?.('#privacy,#refresh'))clearRooms()},true);
+  window.addEventListener('pagehide',clearRooms);
+  let preload=null, presentedRoom='';
+  window.hudInitialRoom=()=>!userInteracted && preload?.key;
+  function roomRead(op,key){
+    if(op==='load'&&key.startsWith('task:')&&key!=='task:list'&&!privatePane()){
+      const entry=recent.get(key);
+      if(entry&&entry.until>Date.now()&&current?.id===key&&fingerprint(current)===entry.stamp){
+        recent.delete(key);return Promise.resolve(JSON.parse(entry.text))
+      }
+      if(warmRequest?.key===key){
+        const read=warmRequest.request;warmRequest=null;
+        return read.then(d=>d?.task?.id===key?d:apiPost({op,key}));
+      }
+    }
+    if(op==='load' && key===preload?.key){
+      const request=preload.request;preload=null;
+      return request.then(res=>res && !res.error?res:apiPost({op,key}));
+    }
+    return apiPost({op,key});
+  }
   window.webkit = {
     messageHandlers: {
       hud: {
@@ -83,15 +143,22 @@
           const op = req.op;
           const key = req.key == null ? '' : String(req.key);
 
+          if(op==='regroup')clearRooms()
           if (op === 'load' || op === 'syncList' || op === 'syncDetail' || op === 'regroup') {
-            apiPost({ op, key })
+            if(op==='load' && pendingLoads.has(key))return;
+            if(op==='load')pendingLoads.add(key);
+            const issued=revision;
+            roomRead(op,key)
+              .finally(()=>{if(op==='load')pendingLoads.delete(key)})
               .then((data) => {
                 if (op === 'syncList' && typeof window.liveList === 'function') {
                   window.liveList(data);
                 } else if (op === 'syncDetail' && typeof window.liveDetail === 'function') {
                   window.liveDetail(key, data);
                 } else if (typeof window.receive === 'function') {
+                  if(key===data?.task?.id)rememberRoom(data,issued);
                   window.receive(key, data, false);
+                  if(key==='list' && data?.rows)preload?.present?.();
                 }
               })
               .catch(() => {
@@ -103,6 +170,7 @@
           }
 
           if (op === 'taskNote') {
+            clearRooms();
             let taskId = '';
             try { taskId = JSON.parse(key).task || ''; } catch {}
             apiPost({ op: 'taskNote', key })
@@ -306,13 +374,14 @@
   }
 
   // Silent real-time refresh helper for active group chat or session
+  let paneActive=true;
   let pendingRefresh=false,refreshTimer=0,inRefresh=false;
   function silentRefreshCurrent(){
     pendingRefresh=true;
-    if(refreshTimer || inRefresh || document.hidden)return;
+    if(refreshTimer || inRefresh || document.hidden || !paneActive)return;
     refreshTimer=setTimeout(async()=>{
       refreshTimer=0;
-      if(document.hidden)return;
+      if(document.hidden || !paneActive)return;
       if(String(getSelection() || '').trim() || document.querySelector('#searchbar:not([hidden]),.group-pop:not([hidden]),.note-editor') ||
          document.body.matches('.locked,.protected')){silentRefreshCurrent();return;}
       inRefresh=true;pendingRefresh=false;
@@ -480,13 +549,20 @@
   });
 
   let userInteracted=false;
-  document.addEventListener('pointerdown',()=>{userInteracted=true;},true);
-  document.addEventListener('keydown',()=>{userInteracted=true;},true);
+  document.addEventListener('pointerdown',()=>{userInteracted=true;preload=null;},true);
+  document.addEventListener('keydown',()=>{userInteracted=true;preload=null;},true);
   // Listen to parent workbench commands (theme sync, live update signal, vendor filter, open group, locate)
   window.addEventListener('message', (ev) => {
     const msg = ev.data;
     if (!msg || typeof msg !== 'object') return;
     if(ev.source!==window.parent)return;
+    if(msg.type==='hud-visible'){
+      paneActive=!!msg.active;
+      window.hudHistoryPaused=!paneActive;
+      if(paneActive)window.dispatchEvent(new Event('hud-history-resume'));
+      if(paneActive && pendingRefresh)silentRefreshCurrent();
+      return;
+    }
     if(msg.type==='hud-reply'){window.focusReply?.(msg.id,msg.at);return}
     if (msg.type === 'hud-prefs') {
       for (const key of ['palette', 'theme', 'motion', 'onAC']) {
@@ -494,6 +570,8 @@
       }
       applyPrefs();
     } else if (msg.type === 'hud-signal' || msg.type === 'hud-force-refresh') {
+      if(msg.type==='hud-force-refresh'||!msg.changedTaskIds?.length)clearRooms();
+      else {revision++;warmRequest=null;for(const k of msg.changedTaskIds)recent.delete(k)}
       silentRefreshCurrent({ changedTaskIds: msg.changedTaskIds, force: msg.type === 'hud-force-refresh' });
     } else if (msg.type === 'hud-filter-vendor') {
       const targetVendor = String(msg.vendor || '');
@@ -512,12 +590,29 @@
       if(msg.automatic && userInteracted)return;
       const tid=String(msg.taskId||'');
       if(!/^task:[a-f0-9]{18}$/.test(tid))return;
-      document.getElementById('teams')?.click();
+      if(msg.automatic && typeof current!=='undefined' && current?.id===tid)return;
+      // Overlap the authorized host room read with the index, but only display
+      // through the normal list selection. Drop stale reads on user navigation.
+      if(msg.automatic && !pendingLoads.has(tid) && !document.querySelector('#threads .room')){
+        const entry=preload={key:tid,request:apiPost({op:'load',key:tid}).catch(()=>null)};
+        if(ev.origin===location.origin && typeof msg.hostSource==='string' && msg.hostSource.startsWith('alma:')){
+          entry.present=()=>entry.request.then(result=>{
+            if(result?.task?.id===tid && preload===entry && paneActive && !document.hidden && !userInteracted)
+              if(window.hudPresentBoundRoom?.(result.task,msg.hostSource))presentedRoom=tid;
+          });
+          entry.present();
+        }
+        setTimeout(()=>{if(preload===entry)preload=null},4000);
+      }
+      if(!document.body.classList.contains('task-mode'))document.getElementById('teams')?.click();
       let count=0;
       const locate=()=>{
-        if(msg.automatic && userInteracted)return;
-        const row=document.querySelector('#threads .row[data-id="'+CSS.escape(tid)+'"]');
-        if(row){row.click();return;}
+        if(msg.automatic && (userInteracted||presentedRoom===tid))return;
+        const row=document.querySelector('#threads .row[data-id="'+CSS.escape(tid)+'"],#threads .row[data-aliases~="'+CSS.escape(tid)+'"]');
+        if(row){
+          if(!msg.automatic || typeof current==='undefined' || current?.id!==tid)row.click();
+          return;
+        }
         if(++count<45)setTimeout(locate,100);
       };
       locate();
@@ -557,4 +652,10 @@
     if (!id) return;
     window.parent?.postMessage({ type: 'hudchat-active-task', id, isTask: id.startsWith('task:') }, '*');
   }, true);
+})();
+
+;(()=>{
+ const sync=e=>{if(document.body)document.body.dataset.focus=!document.hidden&&e?.type!=='blur'&&document.hasFocus()?'focus':'blur'};
+ window.addEventListener('focus',sync);window.addEventListener('blur',sync);
+ document.addEventListener('visibilitychange',sync);document.addEventListener('DOMContentLoaded',sync);sync();
 })();

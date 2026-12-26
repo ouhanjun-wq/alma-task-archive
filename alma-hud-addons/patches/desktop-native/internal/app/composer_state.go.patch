@@ -1,4 +1,3 @@
-diff --git a/desktop-native/internal/app/composer_state.go b/desktop-native/internal/app/composer_state.go
 --- a/desktop-native/internal/app/composer_state.go
 +++ b/desktop-native/internal/app/composer_state.go
 @@ -4,4 +4,5 @@ import (

@@ -1,0 +1,18 @@
+--- a/server-go/internal/acpsession/manager.go
++++ b/server-go/internal/acpsession/manager.go
+@@ -21,7 +21,7 @@ const (
+ 	// AcpIdleTTL: an agent with no prompt in flight this long is killed;
+ 	// the next turn starts a fresh one and replays the bounded history.
+-	AcpIdleTTL = 10 * time.Minute
++	AcpIdleTTL = 3 * time.Minute
+ 	// AcpMaxIdleSessions idle agents are kept warm; older idle ones go first.
+-	AcpMaxIdleSessions = 4
++	AcpMaxIdleSessions = 2
+ 	// AcpMinIdleForCap: the cap never takes an agent idle this briefly (its
+ 	// first prompt may still be starting — an npx cold start takes 90s).
+@@ -873,4 +873,5 @@ func (m *Manager) Get(threadID, providerID string) *Session {
+ 	return m.sessions[SessionKey(threadID, providerID)]
+ }
++
+ // CancelForSteer sends a soft session/cancel to any active session for
+ // threadID that has a prompt in flight, without disposing the agent if it

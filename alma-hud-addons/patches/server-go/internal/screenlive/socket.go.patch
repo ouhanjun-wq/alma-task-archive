@@ -1,0 +1,43 @@
+--- a/server-go/internal/screenlive/socket.go
++++ b/server-go/internal/screenlive/socket.go
+@@ -87,4 +87,32 @@ func (k *Sockets) ServeHTTP(w http.ResponseWriter, r *http.Request, opts Options
+ 		}()
+ 	}
++	if opts.ScreenReady != nil {
++		deny := func() {
++			c.SendText([]byte(`{"type":"error","code":"screen_permission_required","retryable":false,"message":"请在 Mac 上检查 Alma 的屏幕与系统音频录制权限，再从手机打开远程桌面。"}`))
++			c.closeAfterQueued(1008, "screen_permission_required")
++		}
++		if !opts.ScreenReady() {
++			deny()
++			c.wait()
++			return
++		}
++		done := make(chan struct{})
++		defer close(done)
++		go func() {
++			ticker := time.NewTicker(time.Second)
++			defer ticker.Stop()
++			for {
++				select {
++				case <-done:
++					return
++				case <-ticker.C:
++					if !opts.ScreenReady() {
++						deny()
++						return
++					}
++				}
++			}
++		}()
++	}
+ 	s := k.Hub.Open(c, opts)
+ 	for {
+@@ -93,4 +121,7 @@ func (k *Sockets) ServeHTTP(w http.ResponseWriter, r *http.Request, opts Options
+ 			break
+ 		}
++		if opts.ScreenReady != nil && !opts.ScreenReady() {
++			break
++		}
+ 		s.Message(data)
+ 	}

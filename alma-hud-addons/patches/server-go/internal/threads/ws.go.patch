@@ -1,4 +1,3 @@
-diff --git a/server-go/internal/threads/ws.go b/server-go/internal/threads/ws.go
 --- a/server-go/internal/threads/ws.go
 +++ b/server-go/internal/threads/ws.go
 @@ -287,11 +287,12 @@ var closeBridged = func(ch *wshub.Channel) { ch.CloseAll(websocket.StatusGoingAw

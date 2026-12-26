@@ -1,4 +1,3 @@
-diff --git a/server-go/internal/threads/localhub.go b/server-go/internal/threads/localhub.go
 --- a/server-go/internal/threads/localhub.go
 +++ b/server-go/internal/threads/localhub.go
 @@ -373,5 +373,5 @@ func (s *Service) attach(st *clientState, id, why string) {

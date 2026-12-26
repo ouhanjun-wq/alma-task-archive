@@ -1,0 +1,36 @@
+--- a/electron/screen-live-mac-unlock.test.ts
++++ b/electron/screen-live-mac-unlock.test.ts
+@@ -39,4 +39,5 @@ vi.mock('./tools/computerUseManager', () => {
+         ComputerUseError,
+         computerUseManager: {
++            forPhone() { return this; },
+             isAvailable: () => true,
+             sessionState: async (wake = false) => {
+@@ -65,4 +66,12 @@ const { attachScreenLiveSocket } = await import('./screen-live');
+ 
+ class FakeWs extends EventEmitter {
++    constructor() {
++        super();
++        const tunnel = new PhoneTunnel();
++        tunnel.observe({ 'x-alma-device': 'test-device' });
++        const url = '/ws/screen';
++        admitPhone(this as unknown as WebSocket, { url, socket: { remoteAddress: '127.0.0.1' }, headers: tunnel.upgrade(url) } as any, () => true);
++        screenAccessChanged(true);
++    }
+     readonly OPEN = 1;
+     readyState = 1;
+@@ -115,2 +124,14 @@ describe('macOS remote auto-unlock (screen-live)', () => {
+     });
+ });
++
++vi.mock('./system-clipboard', () => ({ readClipboardText: async () => '', clipboardIsTransient: () => false }));
++vi.mock('./screenLockSetting', () => ({ readScreenLockSetting: () => 'on' }));
++vi.mock('./pip/computerUseActivityClock', () => ({ msSinceLastComputerUseAction: () => 1e9 }));
++
++vi.mock('./screen-mac-chrome', () => ({ MacChromeControl: class { async read() { return null; } } }));
++
++vi.mock('./window-capture-native-host', () => ({
++    nativeScreenPrivacy: async () => ({}),
++    listNativeCaptureSources: async (types: string[]) => (await import('./headless/electron-shim')).desktopCapturer.getSources({ types }),
++}));
++import { admitPhone, screenAccessChanged, PhoneTunnel } from './phone-screen-access';

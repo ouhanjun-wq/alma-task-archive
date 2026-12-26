@@ -1,0 +1,75 @@
+--- a/server-go/internal/mobilerelay/responder.go
++++ b/server-go/internal/mobilerelay/responder.go
+@@ -12,4 +12,5 @@ import (
+ 	"crypto/sha256"
+ 	"encoding/hex"
++	"encoding/json"
+ 	"fmt"
+ 	"io"
+@@ -83,6 +84,8 @@ type ResponderConfig struct {
+ // Responder is RelayE2EResponder.
+ type Responder struct {
+-	cfg     ResponderConfig
+-	session *relaye2e.Session
++	screenDevice   string
++	screenConflict bool
++	cfg            ResponderConfig
++	session        *relaye2e.Session
+ 
+ 	mu             sync.Mutex
+@@ -258,4 +261,12 @@ func (r *Responder) onInnerFrame(frame *jsonx.Object) {
+ 	id := jsField(frame, "id")
+ 	r.mu.Lock()
++	if (t == "hreq" || t == "wopen") && r.cfg.Phone && !r.cfg.Retired {
++		if device := requestHeaders(frame.Val("headers")).Get("X-Alma-Device"); device != "" {
++			if r.screenDevice != "" && device != r.screenDevice {
++				r.screenConflict = true
++			}
++			r.screenDevice = device
++		}
++	}
+ 	if r.syncing != nil {
+ 		r.syncing.Stop()
+@@ -470,4 +481,23 @@ func (r *Responder) openHTTPRequestLocked(req *jsonx.Object) func() {
+ 				return
+ 			}
++			// An Android phone can carry its ID in the successful registration
++			// on this authenticated tunnel instead of a later WebSocket header.
++			if r.cfg.Phone && !r.cfg.Retired && method == "POST" && path == "/api/mobile/push-devices" &&
++				resp.StatusCode == http.StatusOK && resp.Request != nil && resp.Request.URL.String() == hreq.URL.String() && resp.Request.Method == method && len(whole) > 0 && len(whole) <= smallBodyLimit {
++				var body struct {
++					Platform string `json:"platform"`
++					DeviceID string `json:"deviceId"`
++				}
++				if json.Unmarshal(whole, &body) == nil && body.Platform == "android" && body.DeviceID != "" {
++					r.mu.Lock()
++					if !r.destroyed {
++						if r.screenDevice != "" && r.screenDevice != body.DeviceID {
++							r.screenConflict = true
++						}
++						r.screenDevice = body.DeviceID
++					}
++					r.mu.Unlock()
++				}
++			}
+ 			status, resHeaders, resBody = resp.StatusCode, responseHeaders(resp.Header), resp.Body
+ 		}
+@@ -565,4 +595,11 @@ func (r *Responder) openSocket(id, path string) {
+ 		old.close()
+ 	}
++	var proof *websocket.DialOptions
++	if strings.SplitN(path, "?", 2)[0] == "/ws/screen" && r.cfg.Phone && !r.cfg.Retired && !r.screenConflict && r.screenDevice != "" {
++		h := make(http.Header)
++		markPhone(h, true)
++		h.Set("X-Alma-Device", r.screenDevice)
++		proof = &websocket.DialOptions{HTTPHeader: h}
++	}
+ 	s := newLocalSocket()
+ 	r.localSockets[id] = s
+@@ -579,5 +616,5 @@ func (r *Responder) openSocket(id, path string) {
+ 			}
+ 		} else {
+-			ws, resp, err = websocket.Dial(s.ctx, "ws://"+r.cfg.LocalAddr+path, nil)
++			ws, resp, err = websocket.Dial(s.ctx, "ws://"+r.cfg.LocalAddr+path, proof)
+ 		}
+ 		r.mu.Lock()

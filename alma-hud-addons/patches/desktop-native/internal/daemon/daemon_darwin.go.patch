@@ -1,0 +1,10 @@
+--- a/desktop-native/internal/daemon/daemon_darwin.go
++++ b/desktop-native/internal/daemon/daemon_darwin.go
+@@ -87,4 +87,7 @@ func platformWriteConfig(spec Spec) (string, error) {
+ 		}
+ 	}
++	if b, err := os.ReadFile(cfgPath); err == nil && string(b) == plist {
++		return cfgPath, nil
++	}
+ 	if err := writeFileAtomic(cfgPath, []byte(plist), 0o644); err != nil {
+ 		return "", fmt.Errorf("daemon: write LaunchAgent plist: %w", err)

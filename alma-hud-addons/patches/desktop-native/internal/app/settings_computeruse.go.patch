@@ -1,0 +1,29 @@
+--- a/desktop-native/internal/app/settings_computeruse.go
++++ b/desktop-native/internal/app/settings_computeruse.go
+@@ -78,6 +78,5 @@ func (a *App) cuLoadPerms(st *cuState) {
+ }
+ 
+-// cuLoadPing fetches the ping and, as refreshInterval: 15_000 does, again
+-// every 15s while the Settings window is open.
++// One diagnostic ping per opening, never a periodic permission retry.
+ func (a *App) cuLoadPing(st *cuState) {
+ 	st.pingGen++
+@@ -87,17 +86,7 @@ func (a *App) cuLoadPing(st *cuState) {
+ 		pg, err := client.CUPing(ctx)
+ 		a.update(func() {
+-			if err == nil {
++			if err == nil && st.pingGen == gen {
+ 				st.ping = pg
+ 			}
+-			if gen != st.pingGen {
+-				return
+-			}
+-			time.AfterFunc(15*time.Second, func() {
+-				a.update(func() {
+-					if gen == st.pingGen && a.sw.pages != nil && pageState[cuState](&a.sw, "computer-use") == st && st.helper != nil && st.helper.Available {
+-						a.cuLoadPing(st)
+-					}
+-				})
+-			})
+ 		})
+ 	}()

@@ -4,8 +4,8 @@ import path from 'node:path';
 import { HOME, validateTaskId, redactText } from './sanitize';
 
 const PYTHON_BIN = '/usr/bin/python3';
-const DESKTOP_TURN_PY = path.join(HOME, '.ai-collab', 'desktop_turn.py');
-const ALMA_CLI = path.join(HOME, 'AI-Collab', 'alma', 'bin', 'alma');
+const DESKTOP_TURN_PY = process.env.ALMA_REVIEWED_RELAY || '';
+const ALMA_CLI = path.join(process.env.ALMA_STUDIO_ROOT || path.join(HOME, 'AI-Collab', 'alma'), 'bin', 'alma');
 
 const SEAT_BUNDLES: Record<'sonnet' | 'neon', string> = {
   sonnet: 'com.anthropic.claudefordesktop',
@@ -59,7 +59,7 @@ export interface DesktopRelayStatus {
 export class DesktopRelayBridge {
   constructor(private readonly extensionPath?: string) {}
   async getStatus(taskId?: string): Promise<DesktopRelayStatus> {
-    const cuAppPath = path.join(HOME, 'AI-Collab', 'alma', 'computer-use', 'Alma Computer Use.app');
+    const cuAppPath = path.join(process.env.ALMA_STUDIO_ROOT || path.join(HOME, 'AI-Collab', 'alma'), 'computer-use', 'Alma Computer Use.app');
     const cuHelperExists = fs.existsSync(cuAppPath);
 
     const [sRes, nRes, cuRes] = await Promise.all([
@@ -70,7 +70,7 @@ export class DesktopRelayBridge {
         ? runCmd(PYTHON_BIN, ['-IB', DESKTOP_TURN_PY, 'guard', 'neon'], 5000)
         : Promise.resolve({ code: -1, stdout: 'unavailable', stderr: '' }),
       fs.existsSync(ALMA_CLI)
-        ? runCmd(ALMA_CLI, ['cu', 'doctor'], 5000)
+        ? runCmd(ALMA_CLI, ['cu', 'doctor', '--json'], 5000)
         : Promise.resolve({ code: -1, stdout: '', stderr: 'alma cli missing' }),
     ]);
 
@@ -78,7 +78,8 @@ export class DesktopRelayBridge {
     const helperMissing = /NOT FOUND|helper_missing/i.test(cuOut);
     const axMissing = /ax_not_granted|accessibility.*(no|denied|false)/i.test(cuOut);
     const scMissing = /sc_not_granted|screen.*(no|denied|false)/i.test(cuOut);
-    const cuReady = cuRes.code === 0 && !helperMissing && !axMissing && !scMissing;
+    let cuReady=false;
+    try { const x=JSON.parse(cuRes.stdout);cuReady=cuRes.code===0 && x.passive_permissions===true && x.accessibility===true && x.screen_recording===true; } catch {}
     const cuMessage =
       helperMissing && cuHelperExists
         ? '助手已编译（待服务端挂载）'

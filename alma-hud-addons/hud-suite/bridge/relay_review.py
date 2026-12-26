@@ -116,7 +116,9 @@ def main():
     os.umask(0o077)
     op=sys.argv[1]
     need(sys.argv[2:]==([] if op in ('inspect_window','poll_reply','send','complete') else ['--reviewed']))
-    sys.path.insert(0,str(Path.home()/'.ai-collab'))
+    adapter=Path(os.environ['ALMA_REVIEWED_RELAY']).resolve(strict=True)
+    need(adapter.name=='desktop_turn.py')
+    sys.path.insert(0,str(adapter.parent))
     import desktop_turn
     data=json.load(sys.stdin)
     print(json.dumps(run(desktop_turn,op,data),ensure_ascii=False))

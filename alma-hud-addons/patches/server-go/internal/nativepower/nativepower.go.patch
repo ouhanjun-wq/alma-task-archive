@@ -1,0 +1,35 @@
+--- a/server-go/internal/nativepower/nativepower.go
++++ b/server-go/internal/nativepower/nativepower.go
+@@ -64,4 +64,5 @@ type Service struct {
+ 	// nativeAccessibility): never handed off, Node up or idle (G24).
+ 	seenScreen, seenAX *bool
++	screenAt           time.Time
+ 	// The displays as the shim holds them (nativeDisplays), likewise
+ 	// (G201e2: the screen session in Go reads them).
+@@ -76,10 +77,18 @@ type Service struct {
+ 
+ // Grants is the shim's systemPreferences: getMediaAccessStatus('screen')
+-// === 'granted' ('granted' until the feed says otherwise) and
++// === 'granted' (requires a fresh positive feed) and
+ // isTrustedAccessibilityClient (false until the feed says true).
++func (s *Service) ScreenReady() bool {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	age := s.now().Sub(s.screenAt)
++	return s.seenScreen != nil && *s.seenScreen && age >= 0 && age < 15*time.Second
++}
++
+ func (s *Service) Grants() (screen, ax bool) {
+ 	s.mu.Lock()
+ 	defer s.mu.Unlock()
+-	return s.seenScreen == nil || *s.seenScreen, s.seenAX != nil && *s.seenAX
++	age := s.now().Sub(s.screenAt)
++	return s.seenScreen != nil && *s.seenScreen && age >= 0 && age < 15*time.Second, s.seenAX != nil && *s.seenAX
+ }
+ 
+@@ -114,4 +123,5 @@ func (s *Service) observeLocked(in *jsonx.Object) string {
+ 		t := v == true
+ 		s.seenScreen = &t
++		s.screenAt = s.now()
+ 	}
+ 	if v, ok := in.Get("accessibility"); ok {

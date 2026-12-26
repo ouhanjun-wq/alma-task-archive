@@ -1,0 +1,15 @@
+--- a/desktop-native/internal/nupdate/ad1_admin_test.go
++++ b/desktop-native/internal/nupdate/ad1_admin_test.go
+@@ -29,5 +29,5 @@ func TestInstallNeedsAdmin(t *testing.T) {
+ 	oldRoot, oldElevate := ad1WorkRoot, ad1Elevate
+ 	ad1WorkRoot = func() (string, error) { return filepath.Join(root, "updates"), nil }
+-	ad1Elevate = "#!/bin/sh\ntouch \"" + root + "/elevated\"\nchmod u+w \"$(dirname \"$1\")\" && exec /bin/sh \"$3/swap-admin.sh\" \"$1\" \"$2\" \"$3\"\n"
++	ad1Elevate = "#!/bin/sh\nrm -f \"$3/relaunch\"\ntouch \"" + root + "/elevated\"\nchmod u+w \"$(dirname \"$1\")\" && exec /bin/sh \"$3/swap-admin.sh\" \"$1\" \"$2\" \"$3\"\n"
+ 	t.Cleanup(func() { ad1WorkRoot, ad1Elevate = oldRoot, oldElevate })
+ 
+@@ -53,4 +53,5 @@ func TestInstallNeedsAdmin(t *testing.T) {
+ 		t.Fatalf("staged in %v, want one work dir under the caches", entries)
+ 	}
++	must(t, u.MarkRelaunch())
+ 	app.Process.Kill()
+ 	app.Wait()

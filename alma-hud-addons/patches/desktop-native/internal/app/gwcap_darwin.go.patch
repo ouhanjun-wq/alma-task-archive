@@ -1,0 +1,10 @@
+--- a/desktop-native/internal/app/gwcap_darwin.go
++++ b/desktop-native/internal/app/gwcap_darwin.go
+@@ -21,4 +21,7 @@ import (
+ // what desktopCapturer's window source yields in Electron.
+ func gwcNativeGrab(w *mygo.Window) ([]byte, error) {
++	if !permScreenGranted() {
++		return nil, errors.New("sc_not_granted")
++	}
+ 	h := w.NativeHandle()
+ 	if h == 0 {

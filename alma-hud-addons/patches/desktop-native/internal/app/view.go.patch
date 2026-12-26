@@ -1,4 +1,3 @@
-diff --git a/desktop-native/internal/app/view.go b/desktop-native/internal/app/view.go
 --- a/desktop-native/internal/app/view.go
 +++ b/desktop-native/internal/app/view.go
 @@ -75,4 +75,30 @@ var (

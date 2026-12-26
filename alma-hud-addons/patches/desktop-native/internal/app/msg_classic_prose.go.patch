@@ -1,4 +1,3 @@
-diff --git a/desktop-native/internal/app/msg_classic_prose.go b/desktop-native/internal/app/msg_classic_prose.go
 --- a/desktop-native/internal/app/msg_classic_prose.go
 +++ b/desktop-native/internal/app/msg_classic_prose.go
 @@ -17,5 +17,5 @@ const msgReplyStyleDefault = "reading"
@@ -52,7 +51,7 @@ diff --git a/desktop-native/internal/app/msg_classic_prose.go b/desktop-native/i
 +	th.TableLineHeight = 1.55
 +	th.CodeBlockPadding = 14. / th.FontSize
 +	th.CodeLineHeight = 1.6
-+ recordFolio(th.FontSize,th.Font=="Charter",a.uiCodeFont()=="Menlo")
++	recordFolio(th.FontSize, th.Font == "Charter", a.uiCodeFont() == "Menlo")
 +	bg, fg := fb1InlineCode(p, p.Foreground.Alpha(.94))
 +	fb1CodePill(th, bg, fg, 14, 0, 1, 4)
 +	for i, size := range []float32{1.5, 1.28, 1.12, 1, .96, .94} {

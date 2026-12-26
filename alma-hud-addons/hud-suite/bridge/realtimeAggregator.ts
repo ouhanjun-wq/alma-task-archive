@@ -643,12 +643,12 @@ export class RealtimeAggregator extends EventEmitter {
   private onAC:boolean|undefined=undefined;
   private powerAt=0;
   private readPower(){
-    if(process.platform!=='darwin'||Date.now()-this.powerAt<15000)return;
+    if(process.platform!=='darwin'||Date.now()-this.powerAt<60000)return;
     this.powerAt=Date.now();
     execFile('/usr/bin/pmset',['-g','batt'],{timeout:1200},(err,stdout)=>{
       if(this.disposed || err || !/AC Power|Battery Power/.test(stdout))return;
       const ac=stdout.includes('AC Power');
-      if(this.onAC!==ac){this.onAC=ac;this.publishUpdate();}
+      if(this.onAC!==ac){this.onAC=ac;this.schedulePublish();}
     });
   }
   private focused = '';
@@ -662,8 +662,13 @@ export class RealtimeAggregator extends EventEmitter {
   private leadOK=false;
   private agentsOK=false;
   private pastSteps:any[]=[];
+  private archivedIds=new Set<string>();
   private trimSteps(){
-    if(this.steps.length>96)this.pastSteps.push(...this.steps.splice(96));
+    const added=this.steps.filter(x=>!this.archivedIds.has(x.id));
+    this.archivedIds=new Set(this.steps.slice(0,96).map(x=>x.id));
+    if(added.length)void this.hudChat.archiveSteps(added.reverse()).catch(()=>this.logger.warn('[hud-suite] progress archive write failed'));
+    if(this.steps.length>96)this.pastSteps.unshift(...this.steps.splice(96));
+    if(this.pastSteps.length>2000)this.pastSteps.length=2000;
   }
 
   private async readLeads(){
@@ -714,7 +719,7 @@ export class RealtimeAggregator extends EventEmitter {
       if (name==='thread.activated' && this.focused) {
         this.focused='';
         this.signalChat=true;
-        this.publishUpdate();
+        this.schedulePublish();
       }
       return;
     }
@@ -749,7 +754,7 @@ export class RealtimeAggregator extends EventEmitter {
       updatedAt:new Date(now).toISOString(),updatedAtMs:now},...this.lastAlmaThreads.filter(t=>t.id!==id)];
     if (input.taskId && name==='chat.subagent.didComplete') this.children=this.children.filter(c=>c.id!==input.taskId);
     this.signalChat=true;
-    this.publishUpdate();
+    this.schedulePublish();
     if (finish || name === 'chat.message.willSend' || name === 'chat.subagent.didComplete') this.markIndexDirty();
     this.poke('alma:hook');
   }
@@ -781,7 +786,7 @@ export class RealtimeAggregator extends EventEmitter {
     try {
       const busy = this.children.length || this.lastAlmaThreads.some(t=>t.isGenerating) ||
         this.leads.some(link=>link.state==='working'||link.state==='starting');
-      const check = force || this.signalChat || started - this.lastChildRead >= (busy ? 650 : 12000);
+      const check = force || started - this.lastChildRead >= (busy || this.signalChat ? (this.onAC?2000:4000) : 12000);
       const previousOK = this.leadOK;
       if (check) {
         const links = await this.readLeads();
@@ -829,7 +834,7 @@ export class RealtimeAggregator extends EventEmitter {
         this.lastAlmaThreads = nextTurns;
         this.signalChat = true;
       }
-      if (this.signalChat || previousStep !== this.steps[0]) this.publishUpdate();
+      if (this.signalChat || previousStep !== this.steps[0]) this.schedulePublish();
 
       if (check){
         this.lastChildRead=started;
@@ -842,12 +847,12 @@ export class RealtimeAggregator extends EventEmitter {
           const next=list.filter((c:any)=>c.state==='running' && nextTurns.some(t=>t.id===c.parentThreadId))
             .map((c:any)=>({id:c.id,thread:c.parentThreadId,name:redactText(String(c.agentName||c.subagentType||'子代理'),true).slice(0,30),
               title:redactText(String(c.description||'执行子任务'),true).slice(0,150),startedAt:c.startedAt}));
-          if(!this.disposed && (recovered||JSON.stringify(this.children)!==JSON.stringify(next))){this.children=next;this.publishUpdate();}
-        }catch{ if((this.agentsOK||this.children.length) && !this.disposed){this.agentsOK=false;this.children=[];this.publishUpdate();} }
+          if(!this.disposed && (recovered||JSON.stringify(this.children)!==JSON.stringify(next))){this.children=next;this.schedulePublish();}
+        }catch{ if((this.agentsOK||this.children.length) && !this.disposed){this.agentsOK=false;this.children=[];this.schedulePublish();} }
       }
     } catch {
       // Expose the database error through HudChatClient health, retaining the last successful rows.
-      this.publishUpdate();
+      this.schedulePublish();
     }
   }
 
@@ -874,14 +879,14 @@ export class RealtimeAggregator extends EventEmitter {
     this.dirtyIndex.clear();
     this.indexWork = Promise.allSettled(keys.map(async (key) => {
       try {
-        const data = key === 'tasks' ? await this.hudChat.getTaskList(true) : await this.hudChat.getSessionList(true);
+        const data = key === 'tasks' ? await this.hudChat.getTaskList(force) : await this.hudChat.getSessionList(force);
         if (this.disposed) return;
         if (key === 'tasks') this.lastTaskList = data;
         else this.lastSessionList = data;
       } catch {
         if (!this.disposed) this.dirtyIndex.add(key);
       }
-    })).then(() => this.publishUpdate()).finally(() => { this.indexWork = null; });
+    })).then(() => this.schedulePublish()).finally(() => { this.indexWork = null; });
     return this.indexWork;
   }
 
@@ -905,12 +910,12 @@ export class RealtimeAggregator extends EventEmitter {
     this.orchestrator = orch;
     orch.attachQuotaProvider(() => this.buildQuotas());
     orch.on('update', () => {
-      this.publishUpdate();
+      this.schedulePublish();
     });
   }
 
-  getRouting(): RoutingSnapshot | null {
-    return this.orchestrator ? this.orchestrator.getRouting('general', false) : null;
+  getRouting(quotas?:QuotaCard[]): RoutingSnapshot | null {
+    return this.orchestrator ? this.orchestrator.getRouting('general', false,quotas) : null;
   }
 
   start() {
@@ -935,13 +940,23 @@ export class RealtimeAggregator extends EventEmitter {
     return { ...this.config };
   }
 
-  private resetPollTimer() {
-    if (this.pollTimer) clearInterval(this.pollTimer);
-    const ms = Math.max(2000, Math.min(60000, this.config.pollMs || 4000));
-    this.pollTimer = setInterval(() => {
-      if (!this.disposed) void this.syncLiveTick();
-    }, ms);
-    if (typeof this.pollTimer.unref === 'function') this.pollTimer.unref();
+  private hookAt=0;
+  private fsAt=0;
+  private fsTimer?:ReturnType<typeof setTimeout>;
+  private active(){
+    return this.lastAlmaThreads.some(t=>t.isGenerating) || this.children.length>0 ||
+      this.lastSnapshot?.sessions?.some?.((s:any)=>s.state==='running'||s.state==='waitingForApproval');
+  }
+  deferWidget(){return !this.onAC && !this.active() && Date.now()-this.hookAt>300000}
+  private resetPollTimer(){
+    if(this.pollTimer)clearTimeout(this.pollTimer);
+    if(this.disposed)return;
+    const ms=this.active()?Math.max(2000,Math.min(4000,this.config.pollMs||4000)):(this.onAC?8000:16000);
+    this.pollTimer=setTimeout(()=>{
+      void this.syncLiveTick();
+      this.resetPollTimer();
+    },ms);
+    this.pollTimer.unref();
   }
 
   private setupWatchers() {
@@ -969,12 +984,12 @@ export class RealtimeAggregator extends EventEmitter {
             if (validateTaskId(task) && this.pendingTaskIds.size < 4096) this.pendingTaskIds.add(task);
             this.hudChat.invalidate(validateTaskId(task) ? 'read:task:' + task : 'read:task:');
             this.hudChat.invalidate('db:exchanges:');
-            void this.readExchangeChanges(true);
+            this.hudChat.invalidate("read:task:list");
             this.signalChat = true;
           }
           if (source === 'messaging') { this.hudChat.invalidate('db:exchanges:'); this.poke('fs:AgentHUDPrivate'); return; }
           if (source === 'AgentHUDPrivate') this.hudChat.invalidate('db:exchanges:');
-          if (source === 'alma') this.hudChat.invalidate('db:alma:');
+
           this.poke(`fs:${source}`);
         });
         watcher.on('error', () => { this.watchCount = Math.max(0, this.watchCount - 1); });
@@ -986,6 +1001,23 @@ export class RealtimeAggregator extends EventEmitter {
 
   poke(source = 'signal') {
     if (this.disposed) return;
+    if(source==='alma:hook'){
+      this.hookAt=Date.now();
+      this.hudChat.invalidate('db:alma:');
+      this.resetPollTimer();
+    }
+    if(source==='fs:alma'){
+      const wait=Math.max(this.fsAt,this.hookAt)+(this.onAC?1500:3000)-Date.now();
+      if(wait>0){
+        if(!this.fsTimer){
+          this.fsTimer=setTimeout(()=>{this.fsTimer=undefined;this.poke('fs:alma')},wait);
+          this.fsTimer.unref();
+        }
+        return;
+      }
+      clearTimeout(this.fsTimer);this.fsTimer=undefined;
+      this.fsAt=Date.now();this.hudChat.invalidate('db:alma:');
+    }
     if (source === 'fs:群聊' || source === 'hudchat:taskNote' || source === 'hudchat:regroup') this.markIndexDirty(false);
     else if (source !== 'fs:alma' && source !== 'alma:hook') this.markIndexDirty();
     this.pokeSources.add(source);
@@ -995,16 +1027,18 @@ export class RealtimeAggregator extends EventEmitter {
         const sources = [...this.pokeSources];
         this.pokeSources.clear();
         if (sources.some(s => s === 'fs:alma' || s === 'alma:hook')) void this.fastRead(true);
-        if (sources.includes('fs:AgentHUDPrivate')) void this.readExchangeChanges(true);
+        if (sources.includes('fs:AgentHUDPrivate') || sources.includes('fs:群聊')) void this.readExchangeChanges(true);
         void this.refreshIndex();
-        this.publishUpdate();
-        if (sources.some(s => s !== 'fs:alma' && s !== 'fs:群聊' && s !== 'fs:AgentHUDPrivate')) {
+        this.schedulePublish();
+        if (sources.some(s => s !== 'alma:hook' && s !== 'fs:alma' && s !== 'fs:群聊' && s !== 'fs:AgentHUDPrivate')) {
           if (!this.debounceTimer) this.debounceTimer = setTimeout(() => {
             this.debounceTimer = null;
             void this.syncNow('signal');
           }, 670);
+          this.debounceTimer.unref();
         }
       }, 180);
+      this.fastTimer.unref();
     }
   }
 
@@ -1032,10 +1066,10 @@ export class RealtimeAggregator extends EventEmitter {
       ))) return;
       this.hudChat.invalidate("read:task:");
       this.lastExchanges = batch.recent;
-      this.exchangeArrivals = batch.arrivals;
-      this.exchangeChanges = batch.changes;
-      this.publishUpdate();
-    }).catch(() => this.publishUpdate()).finally(() => {
+      this.exchangeArrivals.push(...batch.arrivals);
+      this.exchangeChanges.push(...batch.changes);
+      this.schedulePublish();
+    }).catch(() => this.schedulePublish()).finally(() => {
       this.exchangeWork = null;
       if (this.exchangeAgain && !this.disposed) {
         this.exchangeAgain = false;
@@ -1091,13 +1125,12 @@ export class RealtimeAggregator extends EventEmitter {
         if (this.disposed) return;
         this.updateSpeeds(snapshot);
         this.lastSnapshot = snapshot;
-        this.publishUpdate();
+        this.schedulePublish();
       }));
     }
     if (force || startup) work.push(this.refreshIndex(force));
     if (force) work.push(this.fastRead(true, true));
     await Promise.allSettled(work);
-    this.publishUpdate();
   }
 
   private updateSpeeds(snapshot: any) {
@@ -1130,10 +1163,14 @@ export class RealtimeAggregator extends EventEmitter {
     }
   }
 
+  private sessionById=new Map<string,any>();
+  private indexParticipants(){
+    this.sessionById.clear();
+    for(const rows of [this.lastSnapshot?.sessions,this.lastSessionList?.rows])
+      if(Array.isArray(rows))for(const row of rows)if(!this.sessionById.has(row.id))this.sessionById.set(row.id,row);
+  }
   private resolveParticipant(source: string, sessionId: string, fallbackTitle: string): InterAgentParticipant {
-    const snapSessions: any[] = Array.isArray(this.lastSnapshot?.sessions) ? this.lastSnapshot.sessions : [];
-    const listRows: any[] = Array.isArray(this.lastSessionList?.rows) ? this.lastSessionList.rows : [];
-    const hit = snapSessions.find((x) => x.id === sessionId) || listRows.find((x) => x.id === sessionId);
+    const hit=this.sessionById.get(sessionId);
     const rawModel = hit?.modelName || hit?.model || source;
     const ident = resolveModelIdentity(rawModel, source, this.appearances);
     const agentKey =
@@ -1156,9 +1193,11 @@ export class RealtimeAggregator extends EventEmitter {
     };
   }
 
-  async treeHistory(cursor?:{at:number,id:string}){
+  async treeHistory(cursor?:{at:number,id:string,step?:number|null,done?:boolean}){
     if(cursor && (!Number.isSafeInteger(cursor.at)||typeof cursor.id!=='string'||cursor.id.length>256))throw Error('Invalid cursor');
-    const batch=await this.hudChat.getRecentExchanges(81,true,cursor);
+    if(cursor?.step!=null && (!Number.isSafeInteger(cursor.step)||cursor.step<0))throw Error('Invalid cursor');
+    const batch=cursor?.done?[]:await this.hudChat.getRecentExchanges(81,false,cursor);
+    const progress=cursor?.step===null?{items:[],next:null}:await this.hudChat.stepPage(cursor?.step);
     const page=batch.slice(0,80), end=page[page.length-1];
     // Keep the 200-row overview and live delta light. Historical lookup uses
     // the complete read-only index, without sending paths or message bodies.
@@ -1166,8 +1205,8 @@ export class RealtimeAggregator extends EventEmitter {
       .filter((r:any)=>r.id&&!isExcludedCoordinator(r.model,r.source))
       .map((r:any)=>({id:r.id,title:r.title,source:r.source,model:r.model,ts:r.ts,total:r.total,usage:r.usage,
         taskId:r.autoTaskId,parentId:r.parentId}));
-    return {sessions,exchanges:this.buildInterAgentMessages(page,true),activity:cursor?[]:this.pastSteps,
-      next:batch.length>80?{at:end.sentAtMs||0,id:end.id}:null};
+    return {sessions,exchanges:this.buildInterAgentMessages(page,true),activity:progress.items,
+      next:batch.length>80||progress.next?{at:end?.sentAtMs||0,id:end?.id||'',step:progress.next,done:batch.length<=80}:null};
   }
 
   private formatExchange(ex: ExchangeEdge): InterAgentMessage {
@@ -1212,19 +1251,27 @@ export class RealtimeAggregator extends EventEmitter {
   }
 
   private collectInterAgentMessages(): InterAgentMessage[] {
+    this.indexParticipants();
     const items = this.lastExchanges.map(ex => this.formatExchange(ex));
     items.sort((a, b) => (b.sentAtMs || 0) - (a.sentAtMs || 0));
     return items;
   }
 
   buildInterAgentMessages(source=this.lastExchanges,history=false): InterAgentMessage[] {
+    if(history)this.indexParticipants();
     return history ? source.map(ex=>this.formatExchange(ex)) : this.collectInterAgentMessages().slice(0,60);
   }
 
-  private publishUpdate() {
+  private frame?:ReturnType<typeof setTimeout>;
+  private schedulePublish(){
+    if(this.frame||this.disposed)return;
+    this.frame=setTimeout(()=>{this.frame=undefined;this.publishFrame()},24);
+    this.frame.unref();
+  }
+  private publishFrame() {
     if (this.disposed) return;
     const quotas = this.buildQuotas();
-    const liveGraph = this.buildLiveGraph();
+    const liveGraph = this.buildLiveGraph(quotas);
     const messages = this.collectInterAgentMessages();
     const exchanges = messages.slice(0, 60);
     const newExchanges: InterAgentMessage[] = [];
@@ -1273,7 +1320,7 @@ export class RealtimeAggregator extends EventEmitter {
     this.prevTasks = nextTasks;
 
     const liveTelemetry = this.buildLiveTelemetry(liveGraph, quotas);
-    const routing = this.getRouting();
+    const routing = this.getRouting(quotas);
     const tasks = this.formatTasksSummary();
     const connection = this.getConnectionInfo();
     const content = {
@@ -1517,8 +1564,7 @@ export class RealtimeAggregator extends EventEmitter {
     ];
   }
 
-  private quotaSpeedForHost(host: string): number | null {
-    const quotas = this.buildQuotas();
+  private quotaSpeedForHost(host: string, quotas:QuotaCard[]): number | null {
     const map: Record<string, string> = {
       codex: 'codex',
       antigravity: 'antigravity-gemini',
@@ -1532,12 +1578,12 @@ export class RealtimeAggregator extends EventEmitter {
     return m ? Number(m[1]) : null;
   }
 
-  private speedForSession(sessionId: string, isRunning: boolean, host = ''): FlowNode['speed'] {
+  private speedForSession(sessionId: string, isRunning: boolean, host:string, quotas:QuotaCard[]): FlowNode['speed'] {
     const sample = this.speedMap.get(sessionId);
     if (isRunning && sample && sample.lastSpeed !== null && Date.now() - sample.lastSpeedAt < 6500) {
       return { value: sample.lastSpeed, unit: 'tok/s', basis: '实时实测', live: true, sampledAt:sample.lastSpeedAt };
     }
-    const winSpeed = host ? this.quotaSpeedForHost(host) : null;
+    const winSpeed = host ? this.quotaSpeedForHost(host,quotas) : null;
     if (winSpeed !== null) {
       return { value: winSpeed, unit: 'tok/s', basis: '窗口均速', live: false };
     }
@@ -1548,7 +1594,7 @@ export class RealtimeAggregator extends EventEmitter {
   }
 
   private buildLiveTelemetry(graph?: GraphPayload, quotas?: QuotaCard[]): LiveTelemetry {
-    const g = graph || this.buildLiveGraph();
+    const g = graph || this.buildLiveGraph(quotas);
 
     const activeModels = [...new Set(g.nodes.filter((n) => n.status === 'running').map((n) => n.shortModel))];
     let peak = g.peakSpeed > 0 && g.peakSpeed <= 600 ? g.peakSpeed : 0;
@@ -1628,7 +1674,7 @@ export class RealtimeAggregator extends EventEmitter {
 
       // Prefer live measured speed from active node, then window average speed
       const liveNode = graph.nodes.find((n) => sp.sources.includes(n.host) && n.speed?.live && n.speed?.value !== null);
-      const winSpeed = this.quotaSpeedForHost(sp.id);
+      const winSpeed = this.quotaSpeedForHost(sp.id,quotas);
       const speedTokPerSec = liveNode?.speed?.value ?? winSpeed ?? null;
       const isLiveSpeed = Boolean(liveNode?.speed?.live);
       const speedBasis = isLiveSpeed ? '实时实测' : winSpeed !== null ? '窗口均速' : '待采样';
@@ -1697,7 +1743,7 @@ export class RealtimeAggregator extends EventEmitter {
     return 'linear';
   }
 
-  buildLiveGraph(): GraphPayload {
+  buildLiveGraph(quotas=this.buildQuotas()): GraphPayload {
     const sessions: any[] = Array.isArray(this.lastSnapshot?.sessions) ? this.lastSnapshot.sessions : [];
     const byId = new Map<string, any>(sessions.filter((s) => s?.id).map((s) => [s.id, s]));
 
@@ -1881,7 +1927,7 @@ export class RealtimeAggregator extends EventEmitter {
         ],
         artifact: s.project ? path.basename(s.project) : (s.client || '实时会话'),
         tokens,
-        speed: this.speedForSession(s.id, isRunning, ident.host),
+        speed: this.speedForSession(s.id, isRunning, ident.host,quotas),
         sessionId: s.id,
         x: 0,
         y: 0,
@@ -1991,8 +2037,9 @@ export class RealtimeAggregator extends EventEmitter {
   }
 
   async buildTaskGraph(taskId: string, fast=false): Promise<{ graph: GraphPayload; detail: any }> {
+    const quotas=this.buildQuotas();
     const cached=fast && !this.dirtyIndex.has('tasks') && !this.indexWork && this.lastTaskList?.tasks?.find((t:any)=>t.id===taskId && t.autoGrouped);
-    const detail = cached ? {task:cached} : await this.hudChat.getTaskDetail(taskId,fast);
+    const detail = cached ? {task:cached} : await this.hudChat.getTaskDetail(taskId);
     const taskMeta = detail?.task || {};
     const title = redactText(taskMeta.title || taskId, this.config.maskEmails);
 
@@ -2053,7 +2100,7 @@ export class RealtimeAggregator extends EventEmitter {
             reasoning: Number(u.reasoning || 0),
             cacheRead: Number(u.read || 0),
           } : null,
-          speed: this.speedForSession(b.id, isRunning, ident.host),
+          speed: this.speedForSession(b.id, isRunning, ident.host,quotas),
           sessionId: b.id,
           taskId,
           x: 0,
@@ -2070,7 +2117,7 @@ export class RealtimeAggregator extends EventEmitter {
       };
       for(const b of ordered) connect(b.parentId || snapById.get(b.id)?.parentId,b.id,'parent');
       for(const e of this.lastExchanges)connect(e.fromSession,e.toSession,e.replyTo?'reply':'exchange');
-      const live=this.buildLiveGraph();
+      const live=this.buildLiveGraph(quotas);
       for(const n of live.nodes){
         const i=nodes.findIndex(x=>x.id===n.id);
         if(i>=0 && ((n as any).leadNo||n.status==='running'|| n.id==='alma:'+this.focused)){
@@ -2160,7 +2207,7 @@ export class RealtimeAggregator extends EventEmitter {
         details: bodyStr.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 10),
         artifact: Array.isArray(m.files) && m.files.length ? `${m.files.length} 个交接文件` : (m.event || '群聊消息'),
         tokens: null,
-        speed: { value: this.quotaSpeedForHost(ident.host), unit: 'tok/s', basis: this.quotaSpeedForHost(ident.host) ? '窗口均速' : '群聊回执无增量采样', live: false },
+        speed: { value: this.quotaSpeedForHost(ident.host,quotas), unit: 'tok/s', basis: this.quotaSpeedForHost(ident.host,quotas) ? '窗口均速' : '群聊回执无增量采样', live: false },
         taskId,
         eventId: m.event || undefined,
         completedAtMs: status === 'done' ? (m.ts || 0) : undefined,
@@ -2230,7 +2277,7 @@ export class RealtimeAggregator extends EventEmitter {
 
     let raw: any = null;
     try {
-      raw = await this.agentHud.getStatistics(fmtISO(startMidnight), fmtISO(endMidnight), 'Asia/Macau', bucketMinutes, tokenKinds);
+      raw = !this.agentHud.isAvailable() ? await this.hudChat.profileUsage(fmtISO(startMidnight),fmtISO(endMidnight),bucketMinutes,excludeCacheRead) : await this.agentHud.getStatistics(fmtISO(startMidnight), fmtISO(endMidnight), 'Asia/Macau', bucketMinutes, tokenKinds);
     } catch {
       raw = null;
     }
@@ -2319,8 +2366,8 @@ export class RealtimeAggregator extends EventEmitter {
       };
     });
 
-    const liveQuotas = this.buildQuotas();
-    const routing = this.getRouting();
+    const liveQuotas = this.buildQuotas(), quotas=liveQuotas;
+    const routing = this.getRouting(quotas);
     const routingById = new Map((routing?.candidates || []).map((c) => [c.id, c]));
     const quotaByProvider: Record<string, string> = {
       codex: 'codex',
@@ -2337,7 +2384,7 @@ export class RealtimeAggregator extends EventEmitter {
         const tks = Number(p.selectedTokens || p.tokens?.total || 0);
         const qCard = liveQuotas.find((q) => q.id === quotaByProvider[pid]) || null;
         const rc = routingById.get(pid as any);
-        const spd = this.quotaSpeedForHost(pid);
+        const spd = this.quotaSpeedForHost(pid,quotas);
         return {
           id: pid,
           name: meta.name,
@@ -2364,7 +2411,7 @@ export class RealtimeAggregator extends EventEmitter {
         const meta = PROVIDER_META[extraId];
         const qCard = liveQuotas.find((q) => q.id === quotaByProvider[extraId]) || null;
         const rc = routingById.get(extraId as any);
-        const spd = this.quotaSpeedForHost(extraId);
+        const spd = this.quotaSpeedForHost(extraId,quotas);
         providers.push({
           id: extraId,
           name: meta.name,
@@ -2493,7 +2540,7 @@ export class RealtimeAggregator extends EventEmitter {
     });
 
     // Build linked clickable session + group-chat cards for current agentFilter
-    const liveGraph = this.buildLiveGraph();
+    const liveGraph = this.buildLiveGraph(quotas);
     const liveStatusBySession = new Map<string, 'running' | 'waiting' | 'done'>(
       liveGraph.nodes.map((n) => [n.sessionId || n.id, n.status === 'running' ? 'running' : n.status === 'waiting' || n.status === 'blocked' ? 'waiting' : 'done']),
     );
@@ -2505,7 +2552,7 @@ export class RealtimeAggregator extends EventEmitter {
       .map((r) => {
         const ident = resolveModelIdentity(r.model || '', r.source || '', this.appearances);
         const st = liveStatusBySession.get(r.id) || 'done';
-        const sp = this.speedForSession(r.id, st === 'running', ident.host);
+        const sp = this.speedForSession(r.id, st === 'running', ident.host,quotas);
         return {
           id: String(r.id),
           kind: 'session' as const,
@@ -2598,11 +2645,11 @@ export class RealtimeAggregator extends EventEmitter {
 
   getState(scope = 'live') {
     const quotas = this.buildQuotas();
-    const graph = this.buildLiveGraph();
+    const graph = this.buildLiveGraph(quotas);
     const exchanges = this.buildInterAgentMessages();
     const sessionsRows = Array.isArray(this.lastSessionList?.rows) ? this.lastSessionList.rows : [];
     const liveTelemetry = this.buildLiveTelemetry(graph, quotas);
-    const routing = this.getRouting();
+    const routing = this.getRouting(quotas);
     const tasks = this.formatTasksSummary();
     const activeTaskId = this.resolveActiveTaskId(tasks);
     const modelCards = this.buildModelCards(graph, quotas, routing);
@@ -2644,6 +2691,7 @@ export class RealtimeAggregator extends EventEmitter {
   }
 
   dispose() {
+    clearTimeout(this.frame);clearTimeout(this.fsTimer);
     this.disposed = true;
     if(this.fastTimer)clearTimeout(this.fastTimer);
     if (this.debounceTimer) { clearTimeout(this.debounceTimer); this.debounceTimer = null; }

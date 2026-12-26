@@ -1,7 +1,14 @@
-diff --git a/desktop-native/internal/app/mainpane.go b/desktop-native/internal/app/mainpane.go
 --- a/desktop-native/internal/app/mainpane.go
 +++ b/desktop-native/internal/app/mainpane.go
-@@ -72,10 +72,14 @@ func (a *App) main(c *ui.Context, p *theme.Palette) {
+@@ -42,4 +42,7 @@ func (a *App) main(c *ui.Context, p *theme.Palette) {
+ 		defer a.ux4ConnBanner(c, p)
+ 		a.topBar(c, p)
++		if st := a.hudState(); st.pageWeb != nil {
++			a.hudIdle(st, false, !a.perfHUDVisible())
++		}
+ 		if a.backendErr != "" || a.bkStuck() {
+ 			a.bkPanel(c, p) // bk_wait.go: Retry, Open Log Folder
+@@ -72,10 +75,14 @@ func (a *App) main(c *ui.Context, p *theme.Palette) {
  				return
  			}
 -			a.botRoomBanner(c, p, ts) // bots_chat.go: multi-bot room header & Goal Board
@@ -19,7 +26,7 @@ diff --git a/desktop-native/internal/app/mainpane.go b/desktop-native/internal/a
 +				cmpInColumnW(col, a.t2ListPadR(col, ts, cgListPadR), maxW, a.paneComposerW(col, split))
  			}
  			a.cgRevealFade(c, col, cgRevInput).Children(func() { // cg_reveal.go
-@@ -247,12 +251,17 @@ func (a *App) chatList(c *ui.Context, p *theme.Palette, ts *threadState, msgs []
+@@ -247,12 +254,17 @@ func (a *App) chatList(c *ui.Context, p *theme.Palette, ts *threadState, msgs []
  	dockChat := a.ux34DockBuilding()
  	ls := a.chatListState(ts)
 -	atEnd := ls.AtEnd() && jumpRow < 0 // msg_toolcull.go: rows above stay above
@@ -40,7 +47,7 @@ diff --git a/desktop-native/internal/app/mainpane.go b/desktop-native/internal/a
 +		ll, lrDef = 0, 0
  	}
  	list = ui.List(c, ls, len(msgs), func(i int) {
-@@ -271,5 +280,13 @@ func (a *App) chatList(c *ui.Context, p *theme.Palette, ts *threadState, msgs []
+@@ -271,5 +283,13 @@ func (a *App) chatList(c *ui.Context, p *theme.Palette, ts *threadState, msgs []
  			row = ui.Column(c).Padding(0, 10, 6.5, 10)
  		} else {
 -			row = ui.Column(c).Padding(a.qwQcRowPad(0, 39, 6.5, 19.5)) // qw_qc_compact.go
@@ -55,7 +62,7 @@ diff --git a/desktop-native/internal/app/mainpane.go b/desktop-native/internal/a
 +			row = ui.Column(c).Padding(a.qwQcRowPad(0, right, bottom, left))
  		}
  		// pane_chrome.go: hold row width while any horizontal sidebar/panel moves.
-@@ -285,4 +302,8 @@ func (a *App) chatList(c *ui.Context, p *theme.Palette, ts *threadState, msgs []
+@@ -285,4 +305,8 @@ func (a *App) chatList(c *ui.Context, p *theme.Palette, ts *threadState, msgs []
  		a.n3aRow(c, p, ts, row, msgs, i, last && generating)
  		row.Children(func() {
 +			// A split pane can have a different type size from its neighbour.
@@ -64,7 +71,7 @@ diff --git a/desktop-native/internal/app/mainpane.go b/desktop-native/internal/a
 +			defer func() { a.msgUI.folioNarrow = saved }()
  			a.msgRow(c, p, ts, msgs, i, last && generating, hovered)
  		})
-@@ -314,5 +335,9 @@ func (a *App) chatList(c *ui.Context, p *theme.Palette, ts *threadState, msgs []
+@@ -314,5 +338,9 @@ func (a *App) chatList(c *ui.Context, p *theme.Palette, ts *threadState, msgs []
  		listW = curListW
  	}
 -	el, er := ccwExtra(listW, a.ccwMaxW(), ll, lr) // ccw_chatwidth.go

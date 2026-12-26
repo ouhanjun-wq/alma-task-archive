@@ -1,0 +1,133 @@
+--- a/electron/tools/computerUseManager.ts
++++ b/electron/tools/computerUseManager.ts
+@@ -1,2 +1,4 @@
++import type { WebSocket } from 'ws';
++import { screenFailure, wasPhone } from '../phone-screen-access';
+ import { app, systemPreferences } from '../headless/electron-shim';
+ import { spawn, type ChildProcess } from 'node:child_process';
+@@ -261,4 +263,5 @@ type Cmd =
+     | 'remote_cursor'
+     | 'remote_cursor_shape'
++    | 'remote_dock'
+     | 'remote_focus'
+     | 'lock_screen'
+@@ -370,6 +373,13 @@ class ComputerUseManager {
+     }
+ 
+-    async permissions(): Promise<{ accessibility: boolean; screen_recording: boolean }> {
+-        return this.call('permissions') as Promise<{ accessibility: boolean; screen_recording: boolean }>;
++    async permissions() {
++        // The native power feed uses non-prompting TCC preflight. Never
++        // enumerate screens or start a daemon to answer a status request.
++        const status = systemPreferences.getMediaAccessStatus('screen');
++        return {
++            accessibility: systemPreferences.accessibilityStatus(),
++            screen_recording: status === 'granted' ? true : status === 'denied' ? false : null,
++            screen_status: status,
++        };
+     }
+ 
+@@ -712,5 +722,52 @@ class ComputerUseManager {
+     // -------- Internal --------
+ 
++    // Object identity stays in this process. Never accept a wire "phone" flag.
++    private readonly phoneArgs = new WeakMap<object, WebSocket>();
++
++    forPhone(ws: WebSocket) {
++        const bind = <T extends object>(value: T) => {
++            const args = { ...value };
++            this.phoneArgs.set(args, ws);
++            return args;
++        };
++        return {
++            shotDisplay: (a: Parameters<ComputerUseManager['shotDisplay']>[0], opts?: Parameters<ComputerUseManager['shotDisplay']>[1]) => this.shotDisplay(bind(a), opts),
++            shotWindow: (a: Parameters<ComputerUseManager['shotWindow']>[0], opts?: Parameters<ComputerUseManager['shotWindow']>[1]) => this.shotWindow(bind(a), opts),
++            screenWindows: (a: { icons?: boolean; thumb_width?: number }) => this.screenWindows(bind(a)),
++            remoteInput: (a: RemoteInputArgs) => this.remoteInput(bind(a)),
++        };
++    }
++
++    private checkScreenRoute(cmd: Cmd, args: object): void {
++        const phone = this.phoneArgs.get(args);
++        if (phone && ['shot_display', 'shot_window', 'remote_input', 'screen_windows'].includes(cmd)) {
++            const error = screenFailure(phone);
++            const release = args as { kind?: string; phase?: string; action?: string };
++            if (!error || (cmd === 'remote_input' && wasPhone(phone) && phone.readyState !== phone.OPEN &&
++                ((release.kind === 'key' && release.phase === 'up') || (release.kind === 'pointer' && release.action === 'up')))) return;
++            throw new ComputerUseError({ code: error, message: error });
++        }
++        if (process.platform !== 'darwin') return;
++        if (cmd === 'remote_input') {
++            throw new ComputerUseError({code: 'phone_auth_required', message: 'Remote input needs a paired phone session.'});
++        }
++        // Older helpers also sample pixels when settling actions. Permit
++        // AX-only reads without capture, but never implicitly start an app
++        // through the legacy readiness probe when its screen grant is absent.
++        const capture = ['shot','shot_display','shot_window','appshot_capture'].includes(cmd)
++            || (cmd === 'screen_windows' && Number((args as {thumb_width?: number}).thumb_width) > 0)
++            || (cmd === 'get_app_state' && (args as GetAppStateArgs).include_screenshot !== false);
++        const action = ['click','perform_secondary_action','drag','type','type_text','press','press_key','scroll','set_value','select_text'].includes(cmd);
++        if ((capture || action) && systemPreferences.getMediaAccessStatus('screen') !== 'granted') {
++            throw new ComputerUseError({code:'sc_not_granted',message:'Screen recording unavailable. Check Mac permissions, then retry manually.'});
++        }
++        if ((action || cmd === 'snap' || cmd === 'get_app_state' || cmd === 'appshot_monitor_start')
++            && !systemPreferences.isTrustedAccessibilityClient(false)) {
++            throw new ComputerUseError({code:'ax_not_granted',message:'Accessibility unavailable. Check Mac permissions, then retry manually.'});
++        }
++    }
++
+     private async call(cmd: Cmd, args: object = {}, timeoutMs = REQUEST_TIMEOUT_MS, signal?: AbortSignal): Promise<unknown> {
++        this.checkScreenRoute(cmd, args);
+         if (process.platform !== 'darwin') {
+             throw new ComputerUseError({
+@@ -724,4 +781,7 @@ class ComputerUseManager {
+         }
+         await this.ensureConnected();
++        this.checkScreenRoute(cmd, args);
++        if (cmd === 'get_app_state' && (args as GetAppStateArgs).include_screenshot === false &&
++            systemPreferences.getMediaAccessStatus('screen') !== 'granted') args = { ...args, auto_launch: false };
+         return this.send(cmd, args, timeoutMs, signal);
+     }
+@@ -748,7 +808,9 @@ class ComputerUseManager {
+      */
+     private async callLane(name: Lane, cmd: Cmd, args: object, timeoutMs = REQUEST_TIMEOUT_MS, signal?: AbortSignal): Promise<unknown> {
++        this.checkScreenRoute(cmd, args);
+         if (process.platform !== 'darwin') return this.call(cmd, args, timeoutMs, signal);
+         await this.ensureConnected();
+         const lane = await this.ensureLane(name).catch(() => null);
++        this.checkScreenRoute(cmd, args);
+         if (!lane) return this.send(cmd, args, timeoutMs, signal);
+         return lane.request(cmd, args, { timeoutMs, signal });
+@@ -857,27 +919,9 @@ class ComputerUseManager {
+     private async adoptOrReplace(): Promise<boolean> {
+         if (this.child) return true;
+-        // Each read on its own: one the host lacks (the headless shim had no
+-        // isTrustedAccessibilityClient) must not skip the check altogether.
+-        let appScreen = false;
+-        let appAX = false;
+-        try {
+-            appScreen = systemPreferences.getMediaAccessStatus('screen') === 'granted';
+-        } catch {
+-            /* unknown: not required of the daemon */
+-        }
+-        try {
+-            appAX = systemPreferences.isTrustedAccessibilityClient(false);
+-        } catch {
+-            /* unknown: not required of the daemon */
+-        }
+-        if (!appScreen && !appAX) return true;
+-        let perms: { accessibility?: boolean; screen_recording?: boolean };
+-        try {
+-            perms = (await this.send('permissions', {}, 3_000)) as typeof perms;
+-        } catch {
+-            perms = {};
+-        }
+-        if ((!appScreen || perms.screen_recording) && (!appAX || perms.accessibility)) return true;
+-        process.stderr.write(`[computer-use] replacing a daemon this process did not start (screen=${perms.screen_recording} ax=${perms.accessibility})\n`);
++        // A legacy 'permissions' RPC enumerates screens. Only compare AX
++        // after a passive ping identifies a patched helper.
++        if (!systemPreferences.isTrustedAccessibilityClient(false)) return true;
++        const ping = await this.send('ping', {}, 3000) as { passive_permissions?: boolean; accessibility?: boolean };
++        if (!ping.passive_permissions || ping.accessibility !== false) return true;
+         try {
+             await this.send('shutdown', {}, 2_000);

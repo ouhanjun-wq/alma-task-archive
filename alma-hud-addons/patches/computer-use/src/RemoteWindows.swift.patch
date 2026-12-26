@@ -1,0 +1,14 @@
+--- a/computer-use/src/RemoteWindows.swift
++++ b/computer-use/src/RemoteWindows.swift
+@@ -119,4 +119,5 @@ enum RemoteWindows {
+     /// A small snapshot of the window for the picker, base64 JPEG (thread-safe via ImageIO).
+     static func thumbnail(_ id: CGWindowID, maxWidth: Int) -> (data: String, width: Int, height: Int)? {
++        guard CGPreflightScreenCaptureAccess() else { return nil }
+         guard let image = windowImage(id, best: false) else { return nil }
+         let scaled = scale(image, maxWidth: maxWidth)
+@@ -134,4 +135,5 @@ enum RemoteWindows {
+     /// The window alone (occluding windows left out), as a JPEG file.
+     static func capture(_ id: CGWindowID, outputPath: String, maxWidth: Int?, quality: Double, inline: Bool = false) throws -> Capture.Result {
++        guard CGPreflightScreenCaptureAccess() else { throw CUError.scDenied() }
+         guard let image = windowImage(id, best: true) else {
+             // Still listed but no pixels: Screen Recording, not a closed window.

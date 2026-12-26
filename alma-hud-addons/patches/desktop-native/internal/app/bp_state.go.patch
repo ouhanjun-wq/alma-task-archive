@@ -1,0 +1,46 @@
+--- a/desktop-native/internal/app/bp_state.go
++++ b/desktop-native/internal/app/bp_state.go
+@@ -40,12 +40,13 @@ type bpTab struct {
+ 	envID   string
+ 
+-	view     *mygo.WebView
+-	viewEnv  string // the env the view's session belongs to
+-	creating bool
+-	remote   string // the computer its pages load through (rc_net.go), "" = this one
+-	offs     []func()
+-	loadSeq  int
+-	loaded   string // the URL last handed to LoadURL
+-	failed   string // the URL whose load failed, while its error page shows (bp_loaderr.go)
++	view        *mygo.WebView
++	unthrottled bool
++	viewEnv     string // the env the view's session belongs to
++	creating    bool
++	remote      string // the computer its pages load through (rc_net.go), "" = this one
++	offs        []func()
++	loadSeq     int
++	loaded      string // the URL last handed to LoadURL
++	failed      string // the URL whose load failed, while its error page shows (bp_loaderr.go)
+ 	// failErr is why the last load failed, nil while one runs and once a
+ 	// page is there: what goto answers (br_iab.go). committed is whether
+@@ -605,4 +606,8 @@ func (a *App) bpEnsureView(w *bpWs, t *bpTab) {
+ 	t.creating, t.netErr, t.slept = true, "", false
+ 	win, env, u := a.win, t.envID, t.url
++	policy := mygo.ThrottlingOn
++	if w.agent == t.id || w.active == t.id {
++		policy = mygo.ThrottlingOff
++	}
+ 	sess := a.bpSessionOn(w.host, env)
+ 	remote := ""
+@@ -635,5 +640,5 @@ func (a *App) bpEnsureView(w *bpWs, t *bpTab) {
+ 				PictureInPicture:     true,
+ 				SwipeNavigation:      true,
+-				BackgroundThrottling: mygo.ThrottlingOff,
++				BackgroundThrottling: policy,
+ 				PreloadScript:        bzSelPreload, // bz_guestjs.go: the selection reporter
+ 				// Inspect (the guest menu's) is a browser's: a page that
+@@ -662,4 +667,5 @@ func (a *App) bpEnsureView(w *bpWs, t *bpTab) {
+ 				return
+ 			}
++			t.unthrottled = policy == mygo.ThrottlingOff
+ 			t.view, t.viewEnv, t.painted, t.seenAt = v, env, false, time.Now()
+ 			x3ProxyAuth(v.Page()) // x3_webproxy.go: setupProxyAuth

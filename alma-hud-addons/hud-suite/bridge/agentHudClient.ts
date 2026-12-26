@@ -31,7 +31,7 @@ export class AgentHudClient {
   constructor(private readonly logger: { info: (m: string) => void; warn: (m: string) => void; error: (m: string) => void }) {}
 
   isAvailable(): boolean {
-    return fs.existsSync(MCP_BIN) && fs.existsSync(ENGINE_BIN);
+    return process.env.ALMA_ENABLE_AGENT_HUD === '1' && fs.existsSync(MCP_BIN) && fs.existsSync(ENGINE_BIN);
   }
 
   getHealth() {

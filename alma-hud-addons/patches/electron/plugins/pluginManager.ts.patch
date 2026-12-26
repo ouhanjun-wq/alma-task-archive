@@ -1,4 +1,3 @@
-diff --git a/electron/plugins/pluginManager.ts b/electron/plugins/pluginManager.ts
 --- a/electron/plugins/pluginManager.ts
 +++ b/electron/plugins/pluginManager.ts
 @@ -18,5 +18,6 @@ import {

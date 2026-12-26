@@ -1,4 +1,3 @@
-diff --git a/desktop-native/internal/app/ccw_chatwidth.go b/desktop-native/internal/app/ccw_chatwidth.go
 --- a/desktop-native/internal/app/ccw_chatwidth.go
 +++ b/desktop-native/internal/app/ccw_chatwidth.go
 @@ -37,4 +37,24 @@ func (a *App) ccwMaxW() float32 {

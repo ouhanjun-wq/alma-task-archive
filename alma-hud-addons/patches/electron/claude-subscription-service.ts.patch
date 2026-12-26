@@ -1,0 +1,60 @@
+--- a/electron/claude-subscription-service.ts
++++ b/electron/claude-subscription-service.ts
+@@ -945,13 +945,4 @@ class ClaudeSubscriptionService {
+         };
+ 
+-        if (process.platform === 'darwin' && !authTesting()) {
+-            try {
+-                const { stdout } = await execFileAsync('security', ['find-generic-password', '-s', 'Claude Code-credentials', '-w'], { timeout: 5_000 });
+-                const creds = parse(stdout.trim());
+-                if (creds) return creds;
+-            } catch {
+-                // fall through to file-based credentials
+-            }
+-        }
+         const credentialPaths = [path.join(os.homedir(), '.claude', '.credentials.json'), path.join(os.homedir(), '.config', 'claude', '.credentials.json')];
+         for (const p of credentialPaths) {
+@@ -963,4 +954,8 @@ class ClaudeSubscriptionService {
+             }
+         }
++        if (process.platform === 'darwin' && !authTesting() && !keychainDenied) {
++            const raw = await readCliKeychain();
++            if (raw) return parse(raw);
++        }
+         return null;
+     }
+@@ -1140,13 +1135,4 @@ class ClaudeSubscriptionService {
+     /** Best-effort check for stored Claude Code credentials across platforms. */
+     private async detectCliLogin(): Promise<boolean> {
+-        // macOS stores credentials in the login keychain.
+-        if (process.platform === 'darwin') {
+-            try {
+-                await execFileAsync('security', ['find-generic-password', '-s', 'Claude Code-credentials'], { timeout: 5_000 });
+-                return true;
+-            } catch {
+-                // fall through to file-based check (covers `setup-token` / non-keychain setups)
+-            }
+-        }
+         const credentialPaths = [path.join(os.homedir(), '.claude', '.credentials.json'), path.join(os.homedir(), '.config', 'claude', '.credentials.json')];
+         for (const p of credentialPaths) {
+@@ -1158,5 +1144,6 @@ class ClaudeSubscriptionService {
+         }
+         // Treat the CLAUDE_CODE_OAUTH_TOKEN env (setup-token) as logged in too.
+-        return !!process.env.CLAUDE_CODE_OAUTH_TOKEN;
++        if (process.env.CLAUDE_CODE_OAUTH_TOKEN) return true;
++        return process.platform === 'darwin' && !authTesting() && !keychainDenied && !!(await readCliKeychain());
+     }
+ 
+@@ -1277,2 +1264,12 @@ class ClaudeSubscriptionService {
+ // Export singleton instance
+ export const claudeSubscriptionService = new ClaudeSubscriptionService();
++
++let keychainDenied = false;
++let pendingKeychain: Promise<string | null> | undefined;
++function readCliKeychain(): Promise<string | null> {
++    if (keychainDenied) return Promise.resolve(null);
++    return pendingKeychain ??= execFileAsync('security', ['find-generic-password', '-s', 'Claude Code-credentials', '-w'], { timeout: 5000 })
++        .then(({ stdout }) => stdout.trim() || null)
++        .catch(() => { keychainDenied = true; return null; })
++        .finally(() => { pendingKeychain = undefined; });
++}

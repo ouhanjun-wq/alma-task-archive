@@ -1,0 +1,38 @@
+--- a/computer-use/src/Capture.swift
++++ b/computer-use/src/Capture.swift
+@@ -95,4 +95,5 @@ actor ShareableContentCache {
+ 
+     private func fresh(maxAge: TimeInterval) async throws -> SCShareableContent {
++        guard CGPreflightScreenCaptureAccess() else { throw CUError.scDenied() }
+         if let c = content, Date().timeIntervalSince(fetchedAt) < maxAge { return c }
+         // Coalesce concurrent callers onto one enumeration.
+@@ -186,10 +187,5 @@ actor ShareableContentCache {
+     }
+ 
+-    /// Screen Recording granted? Reuses a recent successful enumeration
+-    /// instead of enumerating again just to answer a yes/no question.
+-    func permissionGranted() async -> Bool {
+-        if Date().timeIntervalSince(lastSuccess) < displayTTL { return true }
+-        do { _ = try await fresh(maxAge: displayTTL); return true } catch { return false }
+-    }
++
+ }
+ 
+@@ -238,4 +234,5 @@ enum Capture {
+     /// some failure modes, so we check size).
+     static func captureWindowFast(windowId: CGWindowID, outputPath: String, maxWidth: Int?) -> Result? {
++        guard CGPreflightScreenCaptureAccess() else { return nil }
+         let opts: CGWindowImageOption = [.boundsIgnoreFraming, .bestResolution]
+         guard let image = CGWindowListCreateImage(.null, .optionIncludingWindow, windowId, opts) else {
+@@ -282,4 +279,5 @@ enum Capture {
+ 
+     static func captureWindow(windowId: CGWindowID, outputPath: String, maxWidth: Int?) async throws -> Result {
++        guard CGPreflightScreenCaptureAccess() else { throw CUError.scDenied() }
+         guard let target = try await ShareableContentCache.shared.window(id: windowId) else {
+             throw CUError.internalError("No SCWindow with id \(windowId) (was the window closed?)")
+@@ -341,4 +339,5 @@ enum Capture {
+     /// the recorder's stream churn in its log. The copy has no cursor in it.
+     static func captureDisplay(displayID: CGDirectDisplayID?, outputPath: String, maxWidth: Int?, quality: Double, showsCursor: Bool = true, oneShot: Bool = false, inline: Bool = false) async throws -> Result {
++        guard CGPreflightScreenCaptureAccess() else { throw CUError.scDenied() }
+         // Without Screen Recording the one-shot copy is the wallpaper alone,
+         // not an error; ScreenCaptureKit below says what is missing.

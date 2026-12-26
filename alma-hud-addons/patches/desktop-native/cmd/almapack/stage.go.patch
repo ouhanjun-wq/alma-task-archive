@@ -1,0 +1,44 @@
+--- a/desktop-native/cmd/almapack/stage.go
++++ b/desktop-native/cmd/almapack/stage.go
+@@ -150,5 +150,5 @@ func (p *packer) ensureServer() error {
+ 	}
+ 	mjs := filepath.Join(p.repo, "bin", "server.mjs")
+-	if p.serverBuilt(mjs) && !p.rebuildServer {
++	if p.serverBuilt(mjs) && !p.rebuildServer && !electronNewer(p.repo, mjs) {
+ 		return nil
+ 	}
+@@ -826,2 +826,34 @@ func macInfoPlist() map[string]any {
+ 	}
+ }
++
++func electronNewer(repo, mjs string) bool {
++	bundle, err := os.Stat(mjs)
++	if err != nil {
++		return true
++	}
++	newer := false
++	err = filepath.WalkDir(filepath.Join(repo, "electron"), func(name string, d fs.DirEntry, err error) error {
++		if err != nil {
++			return err
++		}
++		if d.IsDir() {
++			if d.Name() == "node_modules" {
++				return filepath.SkipDir
++			}
++			return nil
++		}
++		switch filepath.Ext(name) {
++		case ".ts", ".tsx", ".js", ".mjs", ".cjs", ".json":
++			info, err := d.Info()
++			if err != nil {
++				return err
++			}
++			if info.ModTime().After(bundle.ModTime()) {
++				newer = true
++				return filepath.SkipAll
++			}
++		}
++		return nil
++	})
++	return newer || err != nil
++}

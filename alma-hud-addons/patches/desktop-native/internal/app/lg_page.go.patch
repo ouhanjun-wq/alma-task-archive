@@ -1,4 +1,3 @@
-diff --git a/desktop-native/internal/app/lg_page.go b/desktop-native/internal/app/lg_page.go
 --- a/desktop-native/internal/app/lg_page.go
 +++ b/desktop-native/internal/app/lg_page.go
 @@ -1004,4 +1004,10 @@ func lgSlotCard(c *ui.Context, p *theme.Palette, i int, sl api.LegionSlot) bool

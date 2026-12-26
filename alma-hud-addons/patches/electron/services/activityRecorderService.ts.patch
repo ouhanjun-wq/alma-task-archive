@@ -1,0 +1,41 @@
+--- a/electron/services/activityRecorderService.ts
++++ b/electron/services/activityRecorderService.ts
+@@ -601,5 +601,5 @@ export class ActivityRecorderService {
+         this.powerTimer = setInterval(() => this.probePower(), 60_000);
+ 
+-        this.heartbeatTimer = setInterval(() => {
++        if (process.platform !== 'darwin') this.heartbeatTimer = setInterval(() => {
+             if (!this.pace().timed) return;
+             this.maybeCapture('heartbeat').catch(err => console.error('[ActivityRecorder] heartbeat capture error:', err));
+@@ -617,5 +617,6 @@ export class ActivityRecorderService {
+         //     static screen isn't grabbed every 12s forever. The poll still fires
+         //     periodically (capped at VISUAL_IDLE_MAX_INTERVAL) to catch video.
+-        if (this.config.visualCheckIntervalMs > 0) {
++        const localVisualPolling: boolean = process.platform !== 'darwin';
++        if (localVisualPolling && this.config.visualCheckIntervalMs > 0) {
+             const baseMs = this.config.visualCheckIntervalMs;
+             // Idle backoff relies on `lastInputAt`, which is only populated by the
+@@ -897,4 +898,5 @@ export class ActivityRecorderService {
+ 
+     private scheduleCapture(trigger: SnapshotTrigger): void {
++        if (process.platform === 'darwin') return;
+         const sinceLast = Date.now() - this.lastCaptureAttemptAt;
+         if (sinceLast >= this.config.snapshotDebounceMs) {
+@@ -914,4 +916,5 @@ export class ActivityRecorderService {
+ 
+     private scheduleTypingPauseCapture(): void {
++        if (process.platform === 'darwin') return;
+         if (this.typingPauseTimer) clearTimeout(this.typingPauseTimer);
+         this.typingPauseTimer = setTimeout(() => {
+@@ -984,4 +987,5 @@ export class ActivityRecorderService {
+ 
+     private async maybeCapture(trigger: SnapshotTrigger, opts: { dedupOnly?: boolean } = {}): Promise<void> {
++        if (process.platform === 'darwin') return;
+         if (!this.isRunning) return;
+         if (this.screenLocked) return;
+@@ -1346,4 +1350,5 @@ export class ActivityRecorderService {
+      */
+     private async captureScreenImage(opts: { compareOnly?: boolean } = {}): Promise<{ image: Electron.NativeImage; jpegPath: string | null }> {
++        if (process.platform === 'darwin') throw new Error('Background capture disabled');
+         if (this.shouldTryNativeCapture()) {
+             try {

@@ -1,0 +1,30 @@
+--- a/desktop-native/internal/app/sf_frames.go
++++ b/desktop-native/internal/app/sf_frames.go
+@@ -24,8 +24,6 @@ import (
+ // (m1_mdappear.go) and the chat's end gliding (ListState.FollowFrameRate)
+ // asked for one at every refresh, each frame the whole window built anew.
+-// It was 60; a streaming frame costs about 2 ms of CPU, well inside the
+-// 8.3 ms of a ProMotion refresh, so a reply now moves at 120 there too. A
+-// 60 Hz display draws at each refresh either way.
+-var sfStreamFPS float32 = 120 // streambench sets it (BenchStreamFPS)
++// AC and battery share a 60 Hz foreground target. Hidden streams use sfQuietEvery.
++var sfStreamFPS float32 = 60 // streambench sets it (BenchStreamFPS)
+ 
+ // sfQuietEvery is how often deltas for chats out of sight redraw.
+@@ -55,5 +53,8 @@ func (a *App) sfDrawn(c *ui.Context, id string) {
+ // last set: a delta for it redraws, as every delta did.
+ func (a *App) sfOnScreen(id string) bool {
+-	return a.sf.drawn == nil || a.sf.drawn[id]
++	if w := a.win; w != nil && (w.IsDestroyed() || !w.IsVisible() || !w.IsFocused() || w.IsMinimized() || w.IsOccluded()) {
++		return false
++	}
++	return id == "" || a.sf.drawn == nil || a.sf.drawn[id]
+ }
+ 
+@@ -69,5 +70,5 @@ func (a *App) sfDelta(ev api.Event) {
+ 		a.handleEvent(ev)
+ 		a.ux22AwakeSync()
+-		if d.ThreadID == "" || a.sfOnScreen(d.ThreadID) {
++		if a.sfOnScreen(d.ThreadID) {
+ 			win.Invalidate()
+ 			return

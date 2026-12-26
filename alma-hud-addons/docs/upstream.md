@@ -1,87 +1,23 @@
-# 来源与版本边界
+# 来源与版本差异
 
-## 对照依据
+本目录 1.1.0 以 [Alma 0.4.3045](https://github.com/yetone/alma/tree/35083d67fe34d9ebcef2f5e641c583896340c670) 为固定基础。直接重建，不要在 1.0.1 上重复覆盖补丁。这里的版本号属于定制发行包，宿主和工作台各自保留原版本。
 
-- 作者仓库为 [yetone/alma](https://github.com/yetone/alma)。工作基线为 [0.4.3045 · 35083d6](https://github.com/yetone/alma/tree/35083d67fe34d9ebcef2f5e641c583896340c670)。取自独立、干净的 Git 检出。原应用、源码树和历史没有作为仓库内容打包。
-- 2026-12-26 澳门时间核对的 [main · 0.4.3097](https://github.com/yetone/alma/tree/72061c9735cc9232b31fdd0cdaac9d29c5b2d375) 比工作基线多 362 次提交。对照期间只读取其文件和 Git 对象，没有执行新拉取的代码。main 会变化，本表仅适用于所列提交。
-- 已有能力包括 Alma 原生 UI、原阅读与经典样式、字体选择、插件面板、工具栏、流式消息、会话用量、原生 Lead 和 Go/Node 服务、军团基础功能。原作者和上游贡献者保留署名。上游后续也更新了 Lead、用量弹窗和输入区。
-- 增量包括书页与暖纸配色、窄窗和输入区调整、状态栏及宿主活动会话数字衔接、来源浮窗过期引用修复、HUD 原生入口和本机发现、目标工作簿与协作、隐私及去重检查、计量校正、DeepSeek 窗口均速和回归测试。实际编译用的两个测量覆盖文件已折入对应原生补丁。原源码树和实装副本有差异时以运行构建输入为准。
-- 工作台沿用插件清单中的 **Alma HUD Trinity** 署名。Agent HUD、HUDChat 与 QuorumHUD 为独立项目，不能将其已有能力归为本仓库原创。Agent HUD 的 MCP、exchange 及本机统计是外部接口。HUDChat 的阅读、群聊和迷你窗是本地依赖。QuorumHUD 源码未并入。
-- 核对宿主实际安装的 vendor_hudchat 39 个文件，38 个与 HUDChat 的常规源码、Identity、MiniChat 相应输入一致。独立改动 Panel.swift 通过补丁表达。另对照阅读器资源与本地构建，保留 chat.js 补丁与阅读器包配置。通过清单从本机选择资源和组装，无需将整个依赖提交。HUDReader.app 的签名、二进制、图标不随源码分发。
-- 上游许可见 [Alma MIT](../LICENSES/Alma-MIT.txt)，随附 MyGo 改动见 [MyGo MIT](../LICENSES/MyGo-MIT.txt)。保留原版权声明。独立定制部分仅作私有使用，未额外授予公开再分发许可。外部依赖、标识、模型图标和字体仍按各自权利与许可处理。
-
-## 主线差异
-
-65 个路径包括桌面 46 个、Node 11 个和 Go 服务 8 个。40 份逐文件补丁采用两行上下文，25 个新增文件通过 overlay 提供。19 个原文件与主线相同，18 个虽已变化但逐个检查补丁可应用，另 3 个不能直接应用。新增路径在该主线未发现重名。机械检查不保证全套主线能编译或行为兼容。
-
-迁移时首先逐段处理 composer.go 的输入控件及状态栏、composer_state.go 的输入状态和 service.go 的 Lead 生命周期。随后复核其余变化文件的行为、主线新依赖和测试。没有自动覆盖主线文件。
-
-## 文件级对照
-
-| 相对 Alma 仓库的路径 | 交付形式 | 对比指定 main |
+| 项目 | 1.0.1 | 本次公开版 |
 |---|---|---|
-| `desktop-native/internal/app/ccw_chatwidth.go` | 补丁 | 上游相同 |
-| `desktop-native/internal/app/ccw_chatwidth_test.go` | 补丁 | 上游相同 |
-| `desktop-native/internal/app/chatview_date.go` | 补丁 | 上游变化，单项可应用 |
-| `desktop-native/internal/app/chatview_route.go` | 补丁 | 上游相同 |
-| `desktop-native/internal/app/composer.go` | 补丁 | 需人工合并 |
-| `desktop-native/internal/app/composer_state.go` | 补丁 | 需人工合并 |
-| `desktop-native/internal/app/f521_fixture.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/app/folio_test.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/app/gd1_launch.go` | 补丁 | 上游相同 |
-| `desktop-native/internal/app/hud_edge.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/app/hud_mini.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/app/hud_page.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/app/hud_state.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/app/hud_working_test.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/app/lg_barracks.go` | 补丁 | 上游变化，单项可应用 |
-| `desktop-native/internal/app/lg_duties.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/app/lg_page.go` | 补丁 | 上游变化，单项可应用 |
-| `desktop-native/internal/app/live_meter_test.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/app/mainpane.go` | 补丁 | 上游变化，单项可应用 |
-| `desktop-native/internal/app/menus_tray.go` | 补丁 | 上游变化，单项可应用 |
-| `desktop-native/internal/app/messages_edit.go` | 补丁 | 上游变化，单项可应用 |
-| `desktop-native/internal/app/messages_markdown.go` | 补丁 | 上游相同 |
-| `desktop-native/internal/app/messages_row.go` | 补丁 | 上游相同 |
-| `desktop-native/internal/app/msg_classic_prose.go` | 补丁 | 上游相同 |
-| `desktop-native/internal/app/mz_user.go` | 补丁 | 上游变化，单项可应用 |
-| `desktop-native/internal/app/pane_chrome.go` | 补丁 | 上游相同 |
-| `desktop-native/internal/app/qw_pl_statusbar.go` | 补丁 | 上游相同 |
-| `desktop-native/internal/app/r417_test.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/app/settings_ui.go` | 补丁 | 上游变化，单项可应用 |
-| `desktop-native/internal/app/settings_ui_apply.go` | 补丁 | 上游相同 |
-| `desktop-native/internal/app/sidebar.go` | 补丁 | 上游变化，单项可应用 |
-| `desktop-native/internal/app/src_overlays.go` | 补丁 | 上游相同 |
-| `desktop-native/internal/app/src_overlays_test.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/app/ux21_focusback_test.go` | 补丁 | 上游相同 |
-| `desktop-native/internal/app/ux21_rowfocus.go` | 补丁 | 上游相同 |
-| `desktop-native/internal/app/view.go` | 补丁 | 上游变化，单项可应用 |
-| `desktop-native/internal/app/w5_codeblock.go` | 补丁 | 上游相同 |
-| `desktop-native/internal/hud/hud.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/hud/hud_test.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/hud/macos_darwin.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/hud/macos_other.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/hud/security.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/hud/takeover.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/internal/hud/types.go` | 新增源码 | 新增，无重名 |
-| `desktop-native/main.go` | 补丁 | 上游变化，单项可应用 |
-| `desktop-native/third_party/mygo/internal/darwin/app.go` | 补丁 | 上游相同 |
-| `electron/chat-turn-context.ts` | 补丁 | 上游变化，单项可应用 |
-| `electron/lead/lead.ts` | 补丁 | 上游变化，单项可应用 |
-| `electron/plugins/context.ts` | 补丁 | 上游相同 |
-| `electron/plugins/hooks.ts` | 补丁 | 上游相同 |
-| `electron/plugins/hudLeadSnapshot.ts` | 新增源码 | 新增，无重名 |
-| `electron/plugins/hudLiveUsage.ts` | 新增源码 | 新增，无重名 |
-| `electron/plugins/isolation.ts` | 补丁 | 上游相同 |
-| `electron/plugins/pluginManager.ts` | 补丁 | 上游变化，单项可应用 |
-| `electron/plugins/user-commit.test.ts` | 新增源码 | 新增，无重名 |
-| `electron/plugins/user-commit.ts` | 新增源码 | 新增，无重名 |
-| `electron/server.ts` | 补丁 | 上游变化，单项可应用 |
-| `server-go/internal/lead/budget.go` | 新增源码 | 新增，无重名 |
-| `server-go/internal/lead/service.go` | 补丁 | 需人工合并 |
-| `server-go/internal/server/g159_leadgo.go` | 补丁 | 上游变化，单项可应用 |
-| `server-go/internal/server/threadsend.go` | 补丁 | 上游相同 |
-| `server-go/internal/threads/localhub.go` | 补丁 | 上游变化，单项可应用 |
-| `server-go/internal/threads/user_commit.go` | 新增源码 | 新增，无重名 |
-| `server-go/internal/threads/user_commit_test.go` | 新增源码 | 新增，无重名 |
-| `server-go/internal/threads/ws.go` | 补丁 | 上游变化，单项可应用 |
+| 原生端 | F521 Inline、书页、工具栏、计量 | 合入 Part B 的窗口与网页视图生命周期、动画和刷新节流、原生状态栏与会话计量修正 |
+| 服务 | 基线增量与 Lead | 合入 ACP 子会话、用量流、状态栏、回收和并发保护。Node 从公开基线重建结果与核查时本机服务文件的 SHA-256 均为 25f0f53de1a1605b157ae6ce4d4c57e516263a2eeebbb18d229018fd4189b8c2。构建环境变化可能改变字节 |
+| 桌面操作 | 未含完整后续修复 | 原生助手、CLI、MCP、屏幕预检和重新授权路径。AI 本地操作与手机远控隔离，保留锁屏及隐私处理 |
+| 手机 | 旧基线 | 已认证隧道、一次性本机凭据、撤销与重连，支持 Android 成功登记后的设备绑定。实际设备未测 |
+| HUD | 28 个插件文件，依赖另备阅读资源 | 以实装 hud-suite 3.4.0-rc.2 和后续标签页、群组、后台读取更新为输入，提供独立会话簿、工作区分组、搜索、批注、迷你窗、统计和 13 枚本地生成徽标 |
+
+清单含 136 个基线变更路径，其中原生端 75、Node 31、Go 25、Swift 4、CLI 1，另有 37 个插件文件及安装工具。上游原有阅读、插件、工具、Lead 等功能仍归原作者。此次保留上一版已脱敏的合成测试。部分移动端和原生修复已通过重新编译及隔离测试，但核查时并未把这些新二进制替换到日用 Mac。公开版以源码提供，不声称本机所有常驻进程都已加载它们。
+
+## 未并入与替代
+
+- 未采用旧版一律拒绝本地屏幕操作的方案。未引入更晚的滚动上游、旧恢复脚本、实验模型路由、个人调度配置、私人 HUD 缓存或签名身份。工作台默认本地运行。
+- 未打包 HUDChat、MiniChat、QuorumHUD、Agent HUD 或其资源。bridge/vendor_hudchat 是兼容目录名，其中为此公开版编写的本地读取和页面实现。Swift 小窗采用 WebKit 非持久存储。未移植旧版专有仪表盘、第三方缓存还原、手工拆并群、外部批注通知或跨应用抓取。缺少服务商适配器时，这些外部能力不可用。
+- 本地构建不分发 Alma.app、安装包、签名证书、模型品牌头像、Apple 字体或服务商二进制。上游仓库及依赖由安装者直接从各自来源取得并受原许可约束。系统 WebKit、AppKit、Swift 与 Apple SDK 由本机开发工具提供。
+
+## 署名与许可
+
+保留 [Alma 的 MIT 许可及 yetone 署名](../LICENSES/Alma-MIT.txt) 和 [MyGo contributors 的 MIT 许可](../LICENSES/MyGo-MIT.txt)。原项目贡献者和报告者的署名保留在固定上游提交及原文件中。工作台沿用 **Alma HUD Trinity** 署名。本仓库公开提供定制安装源文件，未替独立项目、第三方素材或其他权利人授予额外许可。后续再分发应核查相应源码和资源的授权范围。

@@ -1,4 +1,3 @@
-diff --git a/desktop-native/internal/app/w5_codeblock.go b/desktop-native/internal/app/w5_codeblock.go
 --- a/desktop-native/internal/app/w5_codeblock.go
 +++ b/desktop-native/internal/app/w5_codeblock.go
 @@ -43,4 +43,7 @@ func (a *App) w5CodeBlock(c *ui.Context, b *markdown.CodeBlockView) bool {

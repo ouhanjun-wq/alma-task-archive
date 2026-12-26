@@ -1,0 +1,8 @@
+--- a/computer-use/src/LockScreen.swift
++++ b/computer-use/src/LockScreen.swift
+@@ -30,4 +30,5 @@ enum LockScreen {
+     /// scaled so the long edge is at most `maxWidth`.
+     static func captureDisplay(displayID: CGDirectDisplayID?, maxWidth: Int?) throws -> CGImage {
++        guard CGPreflightScreenCaptureAccess() else { throw CUError.scDenied() }
+         let id = displayID ?? CGMainDisplayID()
+         // Looked up at run time: the SDK marks it obsoleted, but the
