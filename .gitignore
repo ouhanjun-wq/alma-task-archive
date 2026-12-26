@@ -1,0 +1,6 @@
+*
+!*/
+!README.md
+!.gitignore
+!projects/task-sync/index.py
+!projects/task-sync/launch.plist.in
