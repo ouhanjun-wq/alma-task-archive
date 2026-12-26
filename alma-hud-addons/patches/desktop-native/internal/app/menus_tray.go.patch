@@ -1,0 +1,13 @@
+diff --git a/desktop-native/internal/app/menus_tray.go b/desktop-native/internal/app/menus_tray.go
+--- a/desktop-native/internal/app/menus_tray.go
++++ b/desktop-native/internal/app/menus_tray.go
+@@ -147,4 +147,9 @@ func (a *App) menusTrayItems(rec, toggle string) []*mygo.MenuItem {
+ 		{Label: i18n.T("tray.showApp", "Show Alma"), Click: click(a.menusShowWindow)},
+ 		{Label: i18n.T("tray.quickChat", "Quick Chat"), Click: click(a.qwQcShow)}, // qw_a3.go
++		{Label: "HUD 工作台", Submenu: []*mygo.MenuItem{
++			{Label: "打开统一工作台 (/hud)", Click: click(func() { a.menusShowWindow(); a.navigate(hudRoute) })},
++			{Label: "显示 / 隐藏右侧边缘 HUD", Click: click(a.hudToggleEdge)},
++			{Label: "打开 / 隐藏迷你会话浮窗", Click: click(a.hudToggleMini)},
++		}},
+ 		mygo.Separator(),
+ 		{Label: rec, Submenu: []*mygo.MenuItem{

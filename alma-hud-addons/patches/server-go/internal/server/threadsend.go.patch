@@ -1,0 +1,42 @@
+diff --git a/server-go/internal/server/threadsend.go b/server-go/internal/server/threadsend.go
+--- a/server-go/internal/server/threadsend.go
++++ b/server-go/internal/server/threadsend.go
+@@ -43,4 +43,5 @@ var threadSendDefaultTools = []string{"Bash", "BashOutput", "KillShell", "Read",
+ type threadSendInput struct {
+ 	text, model, fromThreadID string
++	leadExact                 bool
+ 	// effort is this turn's reasoning effort, over the one the tool
+ 	// settings carry ("" for theirs).
+@@ -65,4 +66,5 @@ func parseThreadSend(b *jsonx.Object, target string) (in threadSendInput, status
+ 	}
+ 	in.model, in.fromThreadID = str("model"), str("fromThreadId")
++	in.leadExact = b.Val("leadExactModel") == true
+ 	if in.fromThreadID != "" && in.fromThreadID == target {
+ 		return in, http.StatusBadRequest, "cannot send to the calling thread itself"
+@@ -195,4 +197,8 @@ func (s *Server) threadSendIdle(w http.ResponseWriter, r *http.Request, b []byte
+ 		return nil
+ 	}
++	if in.leadExact && (in.model == "" || thread.model != in.model) {
++		httpx.Error(w, r, http.StatusConflict, "Lead worker model changed: "+threadID)
++		return nil
++	}
+ 	ephemeral := ""
+ 	if in.fromThreadID != "" {
+@@ -233,4 +239,8 @@ func (s *Server) threadSendIdle(w http.ResponseWriter, r *http.Request, b []byte
+ 	gen := s.Threads.Gen()
+ 	if gen.Busy(threadID) || s.threadSends.get(threadID) > 0 {
++		if in.leadExact {
++			httpx.Error(w, r, http.StatusConflict, "Lead worker is busy: "+threadID)
++			return nil
++		}
+ 		data := jsonx.NewObject()
+ 		data.Set("threadId", threadID)
+@@ -260,4 +270,8 @@ func (s *Server) threadSendIdle(w http.ResponseWriter, r *http.Request, b []byte
+ 		return httpx.ErrDefer
+ 	}
++	if in.leadExact && (in.model == "" || model != in.model) {
++		httpx.Error(w, r, http.StatusConflict, "Lead worker model unavailable: "+threadID)
++		return nil
++	}
+ 	if model == "" {
+ 		httpx.Error(w, r, http.StatusBadRequest, "No usable model for this thread; pass --model provider:model")

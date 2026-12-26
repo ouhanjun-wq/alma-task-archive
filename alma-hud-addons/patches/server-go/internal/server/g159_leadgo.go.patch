@@ -1,0 +1,101 @@
+diff --git a/server-go/internal/server/g159_leadgo.go b/server-go/internal/server/g159_leadgo.go
+--- a/server-go/internal/server/g159_leadgo.go
++++ b/server-go/internal/server/g159_leadgo.go
+@@ -23,4 +23,6 @@ import (
+ 	"net/url"
+ 	"os"
++	"path/filepath"
++	"strings"
+ 	"time"
+ 
+@@ -262,7 +264,7 @@ func (h *leadHost) Thread(ctx context.Context, id string) *lead.Thread {
+ 		return nil
+ 	}
+-	var title, wsID, path, remote, effort sql.NullString
+-	var temp sql.NullInt64
+-	err := db.QueryRowContext(ctx, `SELECT t."title", t."workspace_id", w."path", w."remote_host_id", w."is_temporary", t."reasoning_effort"
++	var title, wsID, path, remote, effort, model, meta sql.NullString
++	var temp, generating, private sql.NullInt64
++	err := db.QueryRowContext(ctx, `SELECT t."title", t."workspace_id", w."path", w."remote_host_id", w."is_temporary", t."reasoning_effort", t."model", t."is_generating", t."is_incognito", t."metadata"
+ 		FROM "chat_threads" t LEFT JOIN "workspaces" w ON w."id" = t."workspace_id" WHERE t."id" = ?`, id).
+ 		Scan(&title, &wsID, &path, &remote, &temp, &effort)
+@@ -270,5 +272,14 @@ func (h *leadHost) Thread(ctx context.Context, id string) *lead.Thread {
+ 		return nil
+ 	}
+-	t := &lead.Thread{ID: id, Title: title.String, ProjectID: wsID.String, Effort: effort.String}
++	isolated := false
++	var leadParent string
++	if v, err := jsonx.Parse([]byte(meta.String)); err == nil {
++		if o, ok := jsonx.AsObject(v); ok {
++			isolated = o.Val("isolated") == true
++			leadParent, _ = o.Val("leadParentId").(string)
++		}
++	}
++	t := &lead.Thread{ID: id, Title: title.String, ProjectID: wsID.String, Effort: effort.String,
++		Model: model.String, LeadParentID: leadParent, Generating: generating.Int64 != 0, Private: private.Int64 != 0 || isolated}
+ 	if path.Valid && remote.String == "" && temp.Int64 == 0 {
+ 		t.Cwd = path.String
+@@ -423,6 +434,63 @@ func threadPath(id, rest string) string {
+ }
+ 
++// LeadModelPool checks the provider ID and the registered ACP launcher,
++// never UI/display labels or a model's marketing name.
++func (h *leadHost) LeadModelPool(ctx context.Context, model string) (bool, error) {
++	parts := strings.Split(model, ":")
++	if len(parts) < 2 || parts[len(parts)-1] == "" {
++		return false, &lead.Error{Status: 400, Msg: "specify a provider-qualified model"}
++	}
++	provider := parts[0]
++	if provider == "plugin" {
++		if len(parts) >= 4 && strings.Join(parts[:3], ":") == "plugin:openai-codex-auth:openai-codex" {
++			return true, nil
++		}
++		return false, &lead.Error{Status: 400, Msg: "Lead cannot classify this plugin provider"}
++	}
++	db := h.db()
++	if db == nil {
++		return false, &lead.Error{Status: 503, Msg: "provider lookup unavailable"}
++	}
++	var kind, cmd, args sql.NullString
++	if err := db.QueryRowContext(ctx, "SELECT type, acp_command, acp_args FROM providers WHERE id = ?", provider).
++		Scan(&kind, &cmd, &args); err != nil {
++		return false, &lead.Error{Status: 400, Msg: "Lead cannot classify this provider"}
++	}
++	if kind.String != "acp" {
++		return false, nil
++	}
++	base := strings.TrimSuffix(strings.ToLower(filepath.Base(strings.TrimSpace(cmd.String))), ".exe")
++	if base == "codex-acp" {
++		return true, nil
++	}
++	if base == "npx" || base == "bunx" {
++		if v, err := jsonx.Parse([]byte(args.String)); err == nil {
++			if arr, ok := v.([]any); ok {
++				for _, arg := range arr {
++					if name, ok := arg.(string); ok &&
++						(name == "codex-acp" || strings.HasPrefix(name, "codex-acp@") ||
++							strings.HasPrefix(name, "@agentclientprotocol/codex-acp") || strings.HasPrefix(name, "@zed-industries/codex-acp")) {
++						return true, nil
++					}
++				}
++			}
++		}
++	}
++	return false, nil
++}
++
++func (h *leadHost) SendLeadAlma(ctx context.Context, id, text, from, model, effort string) (int, any) {
++	return h.sendAlma(ctx, id, text, from, model, effort, true)
++}
++
+ func (h *leadHost) SendAlma(ctx context.Context, id, text, fromThreadID, model, effort string) (int, any) {
++	return h.sendAlma(ctx, id, text, fromThreadID, model, effort, false)
++}
++
++func (h *leadHost) sendAlma(ctx context.Context, id, text, fromThreadID, model, effort string, leadExact bool) (int, any) {
+ 	b := jsonx.NewObject()
++	if leadExact {
++		b.Set("leadExactModel", true)
++	}
+ 	b.Set("text", text)
+ 	if fromThreadID != "" {

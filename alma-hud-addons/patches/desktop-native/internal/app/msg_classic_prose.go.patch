@@ -1,0 +1,68 @@
+diff --git a/desktop-native/internal/app/msg_classic_prose.go b/desktop-native/internal/app/msg_classic_prose.go
+--- a/desktop-native/internal/app/msg_classic_prose.go
++++ b/desktop-native/internal/app/msg_classic_prose.go
+@@ -17,5 +17,5 @@ const msgReplyStyleDefault = "reading"
+ // msgReplyStyle is the chosen style's name: "classic", else the default.
+ func msgReplyStyle(v any) string {
+-	if s, _ := v.(string); s == "classic" {
++	if s, _ := v.(string); s == "classic" || s == "folio" {
+ 		return s
+ 	}
+@@ -23,4 +23,57 @@ func msgReplyStyle(v any) string {
+ }
+ 
++func (a *App) folio() bool {
++	return a != nil && msgReplyStyle(a.polSetting("ui", "replyStyle")) == "folio"
++}
++
++func strSettingForFolio(a *App) string {
++	if !a.folio() {
++		return ""
++	}
++	font, _ := a.uiSSetting("fontFamily").(string)
++	return font
++}
++
++// Text roles are independent of the window zoom, accent and user palette.
++func (a *App) folioProse(th *markdown.Theme, p *theme.Palette) {
++	th.Font = "Charter"
++	if face := uiSFontName(strSettingForFolio(a)); face != "" {
++		th.Font = face
++	}
++	th.FontSize = 17
++	if a.msgUI.folioNarrow {
++		th.FontSize = 16
++	}
++	th.LineHeight = 1.64
++	if p.Dark {
++		th.LineHeight = 1.69
++	}
++	if a.msgUI.folioNarrow {
++		th.LineHeight = 27.0 / 16
++	}
++	th.BlockSpacing = .82
++	th.ListItemPadding = .19
++	th.StrongWeight = 600
++	th.Text = p.Foreground.Alpha(.94)
++	th.QuoteBar = p.MutedForeground.Alpha(.48)
++	th.QuotePadding = .82
++	th.TableFontSize = 14. / th.FontSize
++	th.TableHeaderSize = 13. / th.FontSize
++	th.TableCellPadding = [2]float32{.65, .5}
++	th.TableLineHeight = 1.55
++	th.CodeBlockPadding = 14. / th.FontSize
++	th.CodeLineHeight = 1.6
++ recordFolio(th.FontSize,th.Font=="Charter",a.uiCodeFont()=="Menlo")
++	bg, fg := fb1InlineCode(p, p.Foreground.Alpha(.94))
++	fb1CodePill(th, bg, fg, 14, 0, 1, 4)
++	for i, size := range []float32{1.5, 1.28, 1.12, 1, .96, .94} {
++		h := &th.Headings[i]
++		h.Size = size
++		h.Top = 1.24
++		h.Bottom = .42
++		h.LineHeight = 1.32
++	}
++}
++
+ func (a *App) msgClassicProse() bool {
+ 	return msgReplyStyle(a.polSetting("ui", "replyStyle")) == "classic"

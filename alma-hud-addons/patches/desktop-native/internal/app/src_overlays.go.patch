@@ -1,0 +1,25 @@
+diff --git a/desktop-native/internal/app/src_overlays.go b/desktop-native/internal/app/src_overlays.go
+--- a/desktop-native/internal/app/src_overlays.go
++++ b/desktop-native/internal/app/src_overlays.go
+@@ -13,8 +13,19 @@ import (
+ )
+ 
+-// srcOverlays runs once a frame after the messages are built: the chips
+-// have put their anchors down by then.
++// srcOverlays runs after the messages built in this pass have registered
++// their anchors.
+ func (a *App) srcOverlays(c *ui.Context, p *theme.Palette) {
+ 	s := a.srcS()
++	// Virtual lists can build additional chips during layout, after this
++	// function has cleared the map. Drop those if the chips did not bind
++	// again in this pass, before any popover or geometry code uses them.
++	for key, anchor := range s.anchors {
++		if !anchor.Valid() {
++			delete(s.anchors, key)
++		}
++	}
++	if _, seen := s.anchors[s.ref.hotDest]; !seen {
++		s.ref.hotSeen = false
++	}
+ 	a.srcJumpTick(c)
+ 	a.srcCitePopover(c, p)

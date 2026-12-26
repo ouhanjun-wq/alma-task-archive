@@ -1,0 +1,36 @@
+diff --git a/desktop-native/internal/app/mz_user.go b/desktop-native/internal/app/mz_user.go
+--- a/desktop-native/internal/app/mz_user.go
++++ b/desktop-native/internal/app/mz_user.go
+@@ -403,5 +403,10 @@ func (a *App) mzUserOptions(p *theme.Palette) *markdown.Options {
+ 	u := &a.mzS().user
+ 	lh := czDenLH()
+-	if u.ready && u.dark == p.Dark && u.dol == s.mdDollar && u.lh == lh && u.o.Theme != nil && u.o.Theme.Text == w3UserFg(p) && u.o.Theme.CodeFont == a.md.Theme.CodeFont && u.x2gen == a.x2ThemeGen(p) { // w3: + retro fg; x2: base46 gen
++	size := float32(textBody)
++	if a.folio() {
++		size = 15
++		lh = max(lh, 1.48)
++	}
++	if u.ready && u.dark == p.Dark && u.dol == s.mdDollar && u.lh == lh && u.o.Theme != nil && u.o.Theme.FontSize == size && u.o.Theme.Text == w3UserFg(p) && u.o.Theme.CodeFont == a.md.Theme.CodeFont && u.x2gen == a.x2ThemeGen(p) { // w3: + retro fg; x2: base46 gen
+ 		return &u.o
+ 	}
+@@ -438,10 +443,10 @@ func (a *App) mzUserOptions(p *theme.Palette) *markdown.Options {
+ 	const none = 1e-4 // a zero takes the theme default
+ 	fg := w3UserFg(p) // w3_retro.go: p.ChatUserFg, dark on the retro bubbles
+-	th.FontSize = textBody
++	th.FontSize = size
+ 	th.LineHeight = lh
+ 	th.Text, th.Strong, th.Link, th.Marker = fg, fg, fg, ui.Transparent
+ 	th.StrongWeight, th.LinkWeight = 600, 400
+-	th.BlockSpacing = 6.5 / textBody
+-	th.CodeSize = textSm / textBody
++	th.BlockSpacing = 6.5 / size
++	th.CodeSize = textSm / size
+ 	fb1UserMd(&th, fg) // fb1_markdown.go
+ 	for i := range th.Headings {
+@@ -453,5 +458,5 @@ func (a *App) mzUserOptions(p *theme.Palette) *markdown.Options {
+ 	th.QuoteBar, th.QuoteText, th.QuoteBarWidth, th.QuoteItalic = ui.Transparent, fg, none, false
+ 	o.Theme = &th
+-	o.Math = func(c *ui.Context, tex string) { msgMathBlock(c, tex, textBody, fg, p.MutedForeground, a.uiCodeFont()) }
++	o.Math = func(c *ui.Context, tex string) { msgMathBlock(c, tex, size, fg, p.MutedForeground, a.uiCodeFont()) }
+ 	o.InlineMath = msgInlineMath(fg)
+ 	o.InlineEmoji = msgInlineEmoji // pol_twemoji.go

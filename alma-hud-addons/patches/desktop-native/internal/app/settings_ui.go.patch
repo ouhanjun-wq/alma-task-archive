@@ -1,0 +1,39 @@
+diff --git a/desktop-native/internal/app/settings_ui.go b/desktop-native/internal/app/settings_ui.go
+--- a/desktop-native/internal/app/settings_ui.go
++++ b/desktop-native/internal/app/settings_ui.go
+@@ -68,6 +68,6 @@ type uiSPage struct {
+ 
+ 	global, code, term uiSCombo
+-	sidebarW     float64
+-	strongPick   tcEditor // Bold Text Color's picker (msg_strong_color.go)
++	sidebarW           float64
++	strongPick         tcEditor // Bold Text Color's picker (msg_strong_color.go)
+ 
+ 	labels uiSLabels
+@@ -188,7 +188,12 @@ func (a *App) settingsUI(c *ui.Context, p *theme.Palette) {
+ 			codeFam := s.str("ui.codeFontFamily")
+ 			codeDef := T("settings.ui.codeFontDefault", "Default (Ioskeley Mono)")
++			codeDefault := theme.FontMono
++			if a.folio() {
++				codeDefault = "Menlo"
++				codeDef = "Menlo · 书页"
++			}
+ 			codeShown, codePreview := codeFam, codeFam
+ 			if codeShown == "" {
+-				codeShown, codePreview = codeDef, theme.FontMono
++				codeShown, codePreview = codeDef, codeDefault
+ 			}
+ 			a2Mark(c, p, "settings-ui-code-font", sRowOf(c.Key("code-font"), p, sRowSpec{
+@@ -196,5 +201,5 @@ func (a *App) settingsUI(c *ui.Context, p *theme.Palette) {
+ 				control: func() {
+ 					ui.Column(c).Width(200).Children(func() {
+-						a.uiSFontCombo(c.Key("code-font"), p, st, &st.code, codeShown, codePreview, codeFam, codeDef, theme.FontMono, theme.CodeFonts, func(v string) { s.set("ui.codeFontFamily", v) })
++						a.uiSFontCombo(c.Key("code-font"), p, st, &st.code, codeShown, codePreview, codeFam, codeDef, codeDefault, theme.CodeFonts, func(v string) { s.set("ui.codeFontFamily", v) })
+ 					})
+ 				}}))
+@@ -227,4 +232,5 @@ func (a *App) settingsUI(c *ui.Context, p *theme.Palette) {
+ 					cur := msgReplyStyle(s.str("ui.replyStyle"))
+ 					if v, ok := sSegmented(c, p, "ui.replyStyle", cur, []selOpt{
++						{"folio", T("settings.ui.replyStyleFolio", "书页")},
+ 						{"reading", T("settings.ui.replyStyleReading", "Reading")},
+ 						{"classic", T("settings.ui.replyStyleClassic", "Classic")},

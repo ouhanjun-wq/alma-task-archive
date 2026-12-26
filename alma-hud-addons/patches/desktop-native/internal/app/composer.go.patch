@@ -1,0 +1,194 @@
+diff --git a/desktop-native/internal/app/composer.go b/desktop-native/internal/app/composer.go
+--- a/desktop-native/internal/app/composer.go
++++ b/desktop-native/internal/app/composer.go
+@@ -99,5 +99,9 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
+ 		form.Background(p.ComposerBg)
+ 	default:
+-		form.Background(p.Background)
++		if p == folioLight || p == folioDark {
++			form.Background(p.Card)
++		} else {
++			form.Background(p.Background)
++		}
+ 	}
+ 	a.bdComposerDrop(p, form, key, dragOver, &text)       // bd_dock.go: a board card → its text
+@@ -145,5 +149,5 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
+ 		hist := a.cmpRefMaterialize(key, s)
+ 		// Key-aware: a split pane (chatview_split.go) sends to its own thread.
+-		if !a.cmpSubmit(key, s) {
++		if !a.cmpSubmitFromEditor(key, s, !home && !sideDock) {
+ 			return false
+ 		}
+@@ -171,8 +175,18 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
+ 		a.pkChips(c, p, key)
+ 		w4Grip := a.w4ComposerGrip(c, p, key) // w4_grip.go: the h-1.5 resize handle
++		var resume cvComposerFocus
++		if !home && !sideDock && a.cv.hudResumeFocus.thread == key {
++			resume = a.cv.hudResumeFocus
++			a.cv.hudResumeFocus = cvComposerFocus{}
++		}
++		inputSize, inputLine := float32(textSm), float32(lhSm)
++		if a.folio() {
++			inputSize = 15
++			inputLine = 1.45
++		}
+ 		var ta ui.Element
+ 		cmpSvc := c.Services() // the paste's clipboard (z5)
+-		ta = ui.TextAreaBase(c, &text).Lines(2, 10).Placeholder(placeholder).Label(cmpFieldName(home)).AutoFocus().TextColor(p.Foreground).
+-			Margin(4.875, 0, 0, 0).Padding(9.75, 9.8).FontSize(textSm).LineHeight(lhSm). // textarea top = form top + 5.875 with the 1px border (h-1.5 grip); p1: py 9.75 (was 4.9 / 9.7)
++		ta = ui.TextAreaBase(c, &text).Lines(2, 10).Placeholder(placeholder).Label(cmpFieldName(home)).TextColor(p.Foreground).
++			Margin(4.875, 0, 0, 0).Padding(9.75, 9.8).FontSize(inputSize).LineHeight(inputLine). // textarea top = form top + 5.875 with the 1px border (h-1.5 grip); p1: py 9.75 (was 4.9 / 9.7)
+ 			Background(ui.Transparent).BorderWidth(0).Disabled(noModel).
+ 			OnPaste(func(s string) bool { return a.cmpPaste(cmpSvc, key, s) }).
+@@ -279,4 +293,7 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
+ 				return false
+ 			})
++		if resume.thread == "" {
++			ta.AutoFocus()
++		}
+ 		if a.qwQuickChat() {
+ 			ta.Lines(1, 3).MinHeight(39).Margin(0) // QuickChat: min-h-[3rem] max-h-[4rem]
+@@ -289,7 +306,16 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
+ 		// x1_composer.go: max-h-[6lh] without a custom height
+ 		a.x1ComposerHeight(ta, key)
++		if a.folio() && !a.qwQuickChat() && !sideDock {
++			ta.MinHeight(2*inputSize*inputLine + 19.5)
++		}
++		explicitFocus := false
+ 		if f := a.cmp.refFocus; f != nil && *f == key {
+ 			ta.Focus() // insertReferenceTokens' focus (cmpRefInsertExternal)
+ 			a.cmp.refFocus = nil
++			explicitFocus = true
++		}
++		if resume.focused && !explicitFocus && !noModel && !a.pal.open && c.WindowFocused() &&
++			(!c.TextFocused() || ta.Focused()) {
++			ta.Focus().SetTextSelection(resume.anchor, resume.caret)
+ 		}
+ 		if !sideDock {
+@@ -303,4 +329,11 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
+ 			a.cmp.caret, a.cmp.caretEnd = -1, 0
+ 		}
++		if !home && !sideDock {
++			a.cv.composerFocus = cvComposerFocus{}
++			if ta.Focused() {
++				anchor, caret := ta.TextAnchorCaret()
++				a.cv.composerFocus = cvComposerFocus{thread: key, anchor: anchor, caret: caret, focused: true}
++			}
++		}
+ 		if r := a.cmpTokenRanges(text, p); len(r) > 0 {
+ 			ta.TextRanges(r...)
+@@ -316,5 +349,5 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
+ 			cmds = a.tkSlashToken(key)
+ 		}
+-		a.cmp.marks.apply(c, ta, text, p, textSm, key+"\x00"+itoa(a.tk.slashGen)+"\x00"+itoa(len(a.tk.plugins)), cmds) // links and a leading command (cmp_marks.go)
++		a.cmp.marks.apply(c, ta, text, p, inputSize, key+"\x00"+itoa(a.tk.slashGen)+"\x00"+itoa(len(a.tk.plugins)), cmds) // links and a leading command (cmp_marks.go)
+ 		if !home && a.tkQuoteFocus() {
+ 			ta.Focus() // a new file quote focuses the textarea (tk_quote.go)
+@@ -334,7 +367,17 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
+ 		}
+ 		// PromptInputTextarea's custom caret (cz_caret.go)
+-		a.czCaret(c, p, ta, key, text, textSm)
++		a.czCaret(c, p, ta, key, text, inputSize)
+ 		// p1: prompt-toolbar is 35.75 (p-1 around 29.25); 3.4 / 2.95 left the form
+ 		// 0.175 short, the scroller 0.15 tall and bottom-anchored chats 1px low.
++		var meter *qwPlStatusItem
++		if !home && !sideDock && !a.qwQuickChat() && key != "" && !a.cmpIncognito(key) {
++			for i := range qwPlItems {
++				it := &qwPlItems[i]
++				if it.Visible && it.ID == "hud-suite:meter" && it.PluginID == "hud-suite" && it.ThreadID == key && it.Text != "" {
++					meter = it
++					break
++				}
++			}
++		}
+ 		bar := ui.Row(c.Key("cmp-toolbar")).Height(29.3).Margin(3.225, 0, 3.225, 0).Padding(0, 4.9, 0, a.cgToolbarPadL(3.3)).Gap(3.2).AlignItems(ui.Center) // cg_align.go
+ 		// @container/toolbar: the model's label shows from @xl up, told by
+@@ -342,11 +385,28 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
+ 		barW := bar.Bounds().W
+ 		showLabel := barW == 0 || barW >= cmpToolbarLabelMin
++		tight := meter != nil && barW < 490
++		if tight {
++			bar.Gap(5)
++		}
++		if meter != nil && barW < 625 {
++			showLabel = false
++		}
+ 		bar.Children(func() {
+ 			qc := a.qwQuickChat() // QuickChat's toolbar: attach, tools, model
+ 			// PromptInputTools: min-w-0 overflow-hidden, so a narrow composer
+ 			// gives up the tools' room and keeps the buttons on the right.
+-			ui.Row(c.Key("cmp-tools")).MinWidth(0).Clip().Padding(cmpRingRoom).Margin(-cmpRingRoom).Gap(3.2).AlignItems(ui.Center).Children(func() {
++			var toolsRow ui.Element
++			if meter != nil {
++				// Extra controls (workspace, queue, etc.) remain reachable on compact panes.
++				toolsRow = ui.ScrollHorizontal(c.Key("cmp-tools-scroll")).Scrollbars(false).Grow(1).Height(29.3)
++			} else {
++				toolsRow = ui.Row(c.Key("cmp-tools"))
++			}
++			toolsRow.MinWidth(0).Clip().Padding(cmpRingRoom).Margin(-cmpRingRoom).Gap(m2If(tight, float32(0), 3.2)).AlignItems(ui.Center).Children(func() {
+ 				attDisabled := noModel || busy
+ 				clip := ghostIcon{w: 29.3, radius: radiusMd, icon: iconSize, fg: p.MutedForeground, disabled: attDisabled}.build(c, p, luPaperclip, i18n.T("chat.attachFiles", "Attach files"))
++				if tight {
++					clip.Width(21)
++				}
+ 				if clip.Clicked() && !attDisabled {
+ 					a.cmpPickFiles(key)
+@@ -359,4 +419,7 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
+ 				if !qc {
+ 					more = a.cmpMore(c, p, key, home, tools, busy)
++					if tight {
++						more.Width(21)
++					}
+ 					a.cmpGoalAction(c, p, key, cur, false, more) // held by the server until the turn ends
+ 				}
+@@ -377,11 +440,16 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
+ 					a.cmpImageAspect(c, p, key, m, busy)
+ 				}
+-				a.cmpModelChip(c, p, key, cur, showLabel)
++				a.cmpModelChip(c, p, key, cur, showLabel, tight)
+ 				if !home && !qc && !sideDock {
+-					a.contextGauge(c, p)
+-					a.qwPlStatusBar(c, p) // PluginStatusBarInline (qw_pl_statusbar.go)
++					a.contextGauge(c, p, tight)
++					a.qwPlStatusBar(c, p, tight, meter != nil && barW < 400) // PluginStatusBarInline (qw_pl_statusbar.go)
+ 				}
+ 			})
+-			ui.Spacer(c)
++			if meter == nil {
++				ui.Spacer(c)
++			}
++			if meter != nil {
++				a.hudToolbarMeter(c, p, *meter, barW)
++			}
+ 			if !qc {
+ 				if cvDbg.visible {
+@@ -614,5 +682,5 @@ func cmpChipLogoColor(p *theme.Palette, ptype, picon string) ui.Color {
+ // cmpModelChip is PromptInputModelCombobox's trigger: the provider logo,
+ // the model's label and a chevron.
+-func (a *App) cmpModelChip(c *ui.Context, p *theme.Palette, key, cur string, showLabel bool) {
++func (a *App) cmpModelChip(c *ui.Context, p *theme.Palette, key, cur string, showLabel, tight bool) {
+ 	label := ""
+ 	ptype, picon := "", ""
+@@ -643,4 +711,7 @@ func (a *App) cmpModelChip(c *ui.Context, p *theme.Palette, key, cur string, sho
+ 	b := ui.ButtonBase(c).Height(29.3).Radius(radiusMd).PaddingStart(9.7).PaddingEnd(9.8).AlignItems(ui.Center).Label("Model: " + label).MinWidth(0).Shrink(1)
+ 	fg := p.Foreground.Alpha(0.8)
++	if tight && ptype != "" {
++		b.PaddingX(3)
++	}
+ 	open := a.cmp.modelOpen && a.cmp.modelFor == key
+ 	if b.Hovered() || open {
+@@ -697,5 +768,5 @@ func cmpFieldName(home bool) string {
+ const cmpGaugeShowPct = 70
+ 
+-func (a *App) contextGauge(c *ui.Context, p *theme.Palette) {
++func (a *App) contextGauge(c *ui.Context, p *theme.Palette, tight bool) {
+ 	ts := a.states[a.current]
+ 	if ts == nil || ts.data == nil || len(ts.data.Messages) == 0 {
+@@ -720,4 +791,7 @@ func (a *App) contextGauge(c *ui.Context, p *theme.Palette) {
+ 	tip := fmt.Sprintf("Context: %s / %s tokens (%d%%)", fmtTokens(u.TotalTokens), fmtTokens(u.ContextWindow), shown)
+ 	b := ui.ButtonBase(c).Height(17.3).Radius(radiusXs).PaddingX(4.9).Gap(3.2).AlignItems(ui.Center).Label(tip)
++	if tight {
++		b.PaddingX(2)
++	}
+ 	if b.Hovered() {
+ 		b.Background(p.Muted)

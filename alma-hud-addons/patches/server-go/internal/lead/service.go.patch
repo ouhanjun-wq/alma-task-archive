@@ -1,0 +1,241 @@
+diff --git a/server-go/internal/lead/service.go b/server-go/internal/lead/service.go
+--- a/server-go/internal/lead/service.go
++++ b/server-go/internal/lead/service.go
+@@ -52,4 +52,7 @@ func (e *RPCError) Error() string { return e.Message }
+ type Thread struct {
+ 	ID, Title, ProjectID, Cwd string
++	Model                     string
++	LeadParentID              string
++	Generating, Private       bool
+ 	// Effort is its reasoning effort ("" when unknown).
+ 	Effort string
+@@ -279,14 +282,15 @@ func finishedClass(s string) string {
+ 
+ type childRec struct {
+-	Ref      string
+-	Agent    string
+-	Computer *Computer
+-	Title    string
+-	Origin   string
+-	Brief    string
+-	N        int
+-	Created  int64
+-	Archived bool
+-	Isolated bool
++	Ref           string
++	Agent         string
++	Computer      *Computer
++	Title         string
++	Origin        string
++	BudgetBinding string
++	Brief         string
++	N             int
++	Created       int64
++	Archived      bool
++	Isolated      bool
+ 	// LastState is the state last seen; ReportedState the state last
+ 	// handed to the lead ("" = armed: the next stop is told).
+@@ -400,8 +404,11 @@ type Service struct {
+ 	o Options
+ 
+-	mu       sync.Mutex
+-	order    []string
+-	leads    map[string]*leadRec
+-	handoffs []*handoffRec
++	budgetMu      sync.Mutex
++	budgetClaim   *leadBudgetClaim
++	budgetBatches map[string]bool
++	mu            sync.Mutex
++	order         []string
++	leads         map[string]*leadRec
++	handoffs      []*handoffRec
+ 	// pendingNotes is the lead mode notes waiting for a herdr chat to be
+ 	// idle (ref → text).
+@@ -621,5 +628,5 @@ func parseStore(b []byte, s *Service) bool {
+ 			l.Children = append(l.Children, &childRec{Ref: str(co.Val("ref")), Agent: str(co.Val("agent")), Computer: computerFrom(co.Val("computer")),
+ 				Title: str(co.Val("title")), Origin: str(co.Val("origin")), Brief: str(co.Val("brief")), N: int(num(co.Val("n"))),
+-				Created: int64(num(co.Val("createdAt"))), Archived: co.Val("archived") == true, Isolated: co.Val("isolated") == true,
++				BudgetBinding: str(co.Val("budgetBinding")), Created: int64(num(co.Val("createdAt"))), Archived: co.Val("archived") == true, Isolated: co.Val("isolated") == true,
+ 				LastState: str(co.Val("lastState")), ReportedState: str(co.Val("reportedState")),
+ 				Pulls: pullRecsFrom(co.Val("pulls")), Phase: str(co.Val("phase"))})
+@@ -652,4 +659,7 @@ func (c *childRec) json() *jsonx.Object {
+ 	o.Set("title", c.Title)
+ 	o.Set("origin", c.Origin)
++	if c.BudgetBinding != "" {
++		o.Set("budgetBinding", c.BudgetBinding)
++	}
+ 	o.Set("brief", c.Brief)
+ 	o.Set("n", c.N)
+@@ -1639,10 +1649,7 @@ func (s *Service) Spawn(ctx context.Context, b *jsonx.Object) (*jsonx.Object, er
+ 		return nil, errf(400, "title required")
+ 	}
+-	if brief == "" {
++	if brief == "" && b.Val("planOnly") != true {
+ 		return nil, errf(400, "brief required")
+ 	}
+-	s.lock()
+-	l := s.ensureLead(ctx, leadRef, leadP, "")
+-	s.mu.Unlock()
+ 	computer, err := s.findComputer(ctx, b.Val("computer"))
+ 	if err != nil {
+@@ -1671,7 +1678,4 @@ func (s *Service) Spawn(ctx context.Context, b *jsonx.Object) (*jsonx.Object, er
+ 		return nil, errf(400, "--isolated is only supported for Alma chats (--agent alma)")
+ 	}
+-	s.lock()
+-	text := childBrief(str(s.info(ctx, l).Val("title")), leadRef, title, brief, nextN(l), isolated)
+-	s.mu.Unlock()
+ 	model := trimmed(b.Val("model"))
+ 	effort := trimmed(b.Val("effort"))
+@@ -1683,4 +1687,59 @@ func (s *Service) Spawn(ctx context.Context, b *jsonx.Object) (*jsonx.Object, er
+ 		return nil, err
+ 	}
++	codex := agent == "codex" && computer == nil
++	if agent == "alma" {
++		model, codex, err = s.budgetModel(ctx, model, leadP)
++		if err != nil {
++			return nil, err
++		}
++	}
++	projectID := trimmed(b.Val("projectId"))
++	if projectID == "" && !isolated {
++		projectID = leadDesc.projectID
++	}
++	binding, err := leadBatchBinding(b, leadRef, projectID, model, isolated || agent != "alma" || leadP.Kind != "alma")
++	if err != nil {
++		return nil, err
++	}
++	if binding != "" {
++		parent := s.host().Thread(ctx, leadP.ThreadID)
++		if parent == nil || parent.Private || parent.ProjectID != projectID {
++			return nil, errf(409, "batch requires the original ordinary parent project")
++		}
++	}
++	if b.Val("planOnly") == true {
++		out := jsonx.NewObject()
++		out.Set("planOnly", true)
++		out.Set("agent", agent)
++		out.Set("model", model)
++		out.Set("codexBudget", codex)
++		return out, nil
++	}
++	if codex {
++		release, err := s.admitCodex(ctx, leadRef, true)
++		if err != nil {
++			return nil, err
++		}
++		defer release()
++	}
++	if binding != "" {
++		release, err := s.holdBatch(binding)
++		if err != nil {
++			return nil, err
++		}
++		defer release()
++	}
++	s.lock()
++	l := s.ensureLead(ctx, leadRef, leadP, "")
++	if binding != "" {
++		for _, child := range l.Children {
++			if child.BudgetBinding == binding {
++				s.mu.Unlock()
++				return nil, errf(409, "batch already has worker %s; use lead/send with the original task keys", child.Ref)
++			}
++		}
++	}
++	text := childBrief(str(s.info(ctx, l).Val("title")), leadRef, title, brief, nextN(l), isolated)
++	s.mu.Unlock()
+ 	if agent == "alma" {
+ 		explicitProject := trimmed(b.Val("projectId"))
+@@ -1721,6 +1780,9 @@ func (s *Service) Spawn(ctx context.Context, b *jsonx.Object) (*jsonx.Object, er
+ 		}
+ 		ref := AlmaRef(threadID)
++		if codex {
++			s.codexRef(ref)
++		}
+ 		s.lock()
+-		child, err := s.addChild(l, &childRec{Ref: ref, Agent: agent, Title: title, Origin: "spawn", Brief: brief, Isolated: isolated}, "")
++		child, err := s.addChild(l, &childRec{Ref: ref, Agent: agent, Title: title, Origin: "spawn", Brief: brief, Isolated: isolated, BudgetBinding: binding}, "")
+ 		if err != nil {
+ 			s.mu.Unlock()
+@@ -1733,5 +1795,5 @@ func (s *Service) Spawn(ctx context.Context, b *jsonx.Object) (*jsonx.Object, er
+ 			from = leadP.ThreadID
+ 		}
+-		status, body := s.host().SendAlma(ctx, threadID, text, from, model, effort)
++		status, body := s.sendLeadAlma(ctx, threadID, text, from, model, effort)
+ 		s.lock()
+ 		defer s.mu.Unlock()
+@@ -1798,4 +1860,7 @@ func (s *Service) Spawn(ctx context.Context, b *jsonx.Object) (*jsonx.Object, er
+ 	}
+ 	ref := HerdrRef(pane, toCompID)
++	if codex {
++		s.codexRef(ref)
++	}
+ 	s.lock()
+ 	defer s.mu.Unlock()
+@@ -1900,5 +1965,15 @@ func (s *Service) Send(ctx context.Context, b *jsonx.Object) (*jsonx.Object, err
+ func (s *Service) send(ctx context.Context, b *jsonx.Object, asked bool) (*jsonx.Object, error) {
+ 	text := trimmed(b.Val("text"))
+-	if text == "" {
++	if b.Has("changes") {
++		if text != "" {
++			return nil, errf(400, "use text or changes")
++		}
++		var err error
++		text, err = leadBatchText(b)
++		if err != nil {
++			return nil, err
++		}
++	}
++	if text == "" && b.Val("planOnly") != true {
+ 		return nil, errf(400, "text required")
+ 	}
+@@ -1933,4 +2008,42 @@ func (s *Service) send(ctx context.Context, b *jsonx.Object, asked bool) (*jsonx
+ 		return nil, errf(400, "--effort cannot be changed on an existing %s chat; pass --effort on alma lead spawn / alma lead handoff or use the agent's own command", agentName)
+ 	}
++	s.mu.Unlock()
++	model := ""
++	codex := p.Kind == "herdr" && p.ComputerID == "" && c.Agent == "codex"
++	var target *Thread
++	if p.Kind == "alma" {
++		model, codex, err = s.budgetModel(ctx, "", p)
++		if err != nil {
++			return nil, err
++		}
++		target = s.host().Thread(ctx, p.ThreadID)
++	}
++	if b.Has("changes") || b.Has("taskKey") || b.Has("moduleKey") || b.Has("permissionScope") || b.Has("accountRef") {
++		if target == nil || target.Private || c.Isolated || c.Archived || leadP == nil || leadP.Kind != "alma" ||
++			c.Origin != "spawn" || trimmed(b.Val("child")) != c.Ref || trimmed(b.Val("model")) != model {
++			return nil, errf(409, "batch requires the exact ordinary worker ref and stored model")
++		}
++		parent := s.host().Thread(ctx, leadP.ThreadID)
++		binding, e := leadBatchBinding(b, l.Ref, target.ProjectID, model, false)
++		if e != nil || binding == "" || binding != c.BudgetBinding || parent == nil || parent.Private ||
++			parent.ProjectID != target.ProjectID || target.LeadParentID != parent.ID {
++			return nil, errf(409, "worker task, module, project or permission scope changed")
++		}
++	}
++	if b.Val("planOnly") == true {
++		out := jsonx.NewObject()
++		out.Set("planOnly", true)
++		out.Set("child", c.Ref)
++		out.Set("model", model)
++		return out, nil
++	}
++	if codex {
++		release, err := s.admitCodex(ctx, c.Ref, false)
++		if err != nil {
++			return nil, err
++		}
++		defer release()
++	}
++	s.mu.Lock()
+ 	c.ReportedState = ""
+ 	s.mu.Unlock()
+@@ -1962,5 +2075,5 @@ func (s *Service) send(ctx context.Context, b *jsonx.Object, asked bool) (*jsonx
+ 			}
+ 		}
+-		status, body := s.host().SendAlma(ctx, p.ThreadID, text, from, "", effort)
++		status, body := s.sendLeadAlma(ctx, p.ThreadID, text, from, model, effort)
+ 		if status >= 400 {
+ 			return nil, errf(status, "%s", orHTTP(errorOf(body), status))

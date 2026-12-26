@@ -1,0 +1,38 @@
+diff --git a/desktop-native/internal/app/w5_codeblock.go b/desktop-native/internal/app/w5_codeblock.go
+--- a/desktop-native/internal/app/w5_codeblock.go
++++ b/desktop-native/internal/app/w5_codeblock.go
+@@ -43,4 +43,7 @@ func (a *App) w5CodeBlock(c *ui.Context, b *markdown.CodeBlockView) bool {
+ 		p = paletteDark
+ 	}
++	if a.folio() && a.mdPal != nil {
++		p = a.mdPal
++	}
+ 	return a.w5CodeBlockOn(c, b, p, a.w5Page(p))
+ }
+@@ -65,5 +68,10 @@ func (a *App) w5CodeBlockOn(c *ui.Context, b *markdown.CodeBlockView, p *theme.P
+ 	copied := !copiedAt.IsZero() && c.Now().Sub(copiedAt) < 2*time.Second
+ 	fill := w5CodeFill(p)
+-	col := ui.Column(c).Background(fill).Radius(w5CodeRadius).Clip()
++	radius := float32(w5CodeRadius)
++	if a.folio() {
++		radius = 13
++		fill = p.Foreground.Alpha(.052)
++	}
++	col := ui.Column(c).Background(fill).Radius(radius).Clip()
+ 	// Sticky only when the block is taller than the list showing it.
+ 	tall := false
+@@ -86,5 +94,5 @@ func (a *App) w5CodeBlockOn(c *ui.Context, b *markdown.CodeBlockView, p *theme.P
+ 			// so code starts cleanly below them without overlap.
+ 			ui.Row(c.Key("w5lang")).Padding(9.25, 16, 4.25, 16).AlignItems(ui.Center).Children(func() {
+-				ui.Text(c, b.Language).FontSize(textXs).LineHeight(lhXs).
++				ui.Text(c, b.Language).Font(a.uiCodeFont()).FontSize(textXs).LineHeight(lhXs).
+ 					TextColor(p.MutedForeground.Alpha(.85)).Unselectable()
+ 			})
+@@ -108,4 +116,7 @@ func (a *App) w5CodeBlockOn(c *ui.Context, b *markdown.CodeBlockView, p *theme.P
+ 		ui.MarkBlock(body, false) // z6: the <pre> (a capture candidate) holds that padding too
+ 		size := float32(msgProseCodeSize)
++		if a.folio() {
++			size = 14
++		}
+ 		if a.msgClassicProse() {
+ 			size = textSm // classic: a step under the 13px text, as before

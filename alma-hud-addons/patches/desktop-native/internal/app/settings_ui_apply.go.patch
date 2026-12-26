@@ -1,0 +1,20 @@
+diff --git a/desktop-native/internal/app/settings_ui_apply.go b/desktop-native/internal/app/settings_ui_apply.go
+--- a/desktop-native/internal/app/settings_ui_apply.go
++++ b/desktop-native/internal/app/settings_ui_apply.go
+@@ -41,4 +41,7 @@ func (a *App) uiCodeFont() string {
+ 		}
+ 	}
++	if a.folio() {
++		return "Menlo"
++	}
+ 	return theme.FontMono
+ }
+@@ -58,4 +61,8 @@ func (a *App) uiSTheme(t *ui.Theme) *ui.Theme {
+ 	font, _ := a.uiSSetting("fontFamily").(string)
+ 	font = uiSFontName(font)
++	// Keep the reading face in prose, off control labels and compact numeric rows.
++	if a.folio() && strings.EqualFold(strings.TrimSpace(font), "Charter") {
++		return t
++	}
+ 	if font == "" || font == t.Font {
+ 		return t

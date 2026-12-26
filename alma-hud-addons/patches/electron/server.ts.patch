@@ -1,0 +1,311 @@
+diff --git a/electron/server.ts b/electron/server.ts
+--- a/electron/server.ts
++++ b/electron/server.ts
+@@ -193,5 +193,5 @@ import { BOARD_UPLOAD_PATH, registerBoardRoutes } from './board/routes';
+ import { SwarmService } from './swarm/swarm';
+ import { registerSwarmRoutes } from './swarm/routes';
+-import { LeadService } from './lead/lead';
++import { LeadError, LeadService } from './lead/lead';
+ import { registerLeadRoutes } from './lead/routes';
+ import { GoLeadProxy, type LeadApi } from './lead/goProxy';
+@@ -823,5 +823,4 @@ import { createIdempotencyMiddleware } from './idempotent-requests';
+ import { GoMobileRelayLink } from './go-mobile-relay';
+ import { GoTeamLink } from './go-team';
+-import { normalizeReplyTo } from '../shared/lib/messageReply';
+ import { MacNotificationWatcher, batchText, dropMutedChats, filterBatch, sqliteRecordReader } from './personal/macNotifications';
+ import type { TelegramExternalMessage } from './channels/telegram-bot';
+@@ -841,5 +840,6 @@ import { RelevantHandoff, relevantForGo } from './services/relevantHandoff';
+ import { probeFocusedWindow, type FrontAppContext, type TraversalResult } from './services/focusedWindowProbe';
+ import { generateActivityReport } from './services/activityReport';
+-import { pluginHooks } from './plugins/hooks';
++import { HUD_USER_COMMIT_PLUGIN, pluginHooks } from './plugins/hooks';
++import { deliverHudUserCommit, hasHudUserCommitListener, mayIntakeFromThread, nativeComposerIntent } from './plugins/user-commit';
+ import { transformSystemPrompt, transformTurnParams, wantsTurnParams } from './plugins/turnTransforms';
+ import { setIsolatedThreadLookup } from './plugins/isolation';
+@@ -861,4 +861,6 @@ import { recordRouteTable, writeRouteTable } from './route-table';
+ import { attachPluginUIHostSocket, cancelPluginUIProgress, PLUGIN_UI_HOST_PATH, PLUGIN_UI_HOST_VERSION } from './plugins/uiHost';
+ import { providerRegistry } from './plugins/providerRegistry';
++import { hudLiveMeter } from './plugins/hudLiveUsage';
++import { readHudLeadSnapshot } from './plugins/hudLeadSnapshot';
+ import { noTeamModelNotice, pickAutomatedTurnModel } from './automated-turn-model';
+ import { cancelPrompt as cancelSignInPrompt, completeCallback as completeSignInCallback, listPrompts as listSignInPrompts } from './plugins/remoteSignIn';
+@@ -9807,6 +9809,25 @@ Write it in the same language as the user's message (or the agent's reply if the
+                         cwd: ws && !ws.remoteHostId && !ws.isTemporary ? ws.path : null,
+                         effort: t.reasoningEffort ?? null,
++                        model: t.model ?? null,
++                        private: t.isIncognito === true || (t.metadata as Record<string, unknown> | undefined)?.isolated === true,
++                        generating: t.isGenerating === true,
++                        leadParentId: (t.metadata as {leadParentId?:string} | undefined)?.leadParentId ?? null,
+                     };
+                 },
++                leadModelPool: (qualified) => {
++                    const parsed = parseModelString(qualified);
++                    if (!parsed) throw new LeadError(400, 'specify a provider-qualified model');
++                    const id = parsed.providerId;
++                    if (id === 'plugin:openai-codex-auth:openai-codex') return true;
++                    if (id.startsWith('plugin:')) throw new LeadError(400, 'Lead cannot classify this plugin provider');
++                    const provider = databaseService.getSqlite()?.prepare(
++                        'SELECT type, acp_command, acp_args FROM providers WHERE id = ?'
++                    ).get(id) as { type: string; acp_command?: string; acp_args?: string } | undefined;
++                    if (!provider) throw new LeadError(400, 'Lead cannot classify this provider');
++                    if (provider.type !== 'acp') return false;
++                    let args: unknown;
++                    try { args = JSON.parse(provider.acp_args ?? 'null'); } catch { /* unpublished launcher arguments */ }
++                    return isCodexAcpCommand(provider.acp_command, Array.isArray(args) ? args : undefined);
++                },
+                 createThread: (title, opts) => {
+                     const project = opts.projectId ? databaseService.getWorkspaceById(opts.projectId) : undefined;
+@@ -21690,6 +21711,9 @@ Write it in the same language as the user's message (or the agent's reply if the
+         try {
+             const input = parseThreadSend(body, threadId);
++            const leadExact = (body as { leadExactModel?: unknown } | null)?.leadExactModel === true;
+             const thread = databaseService.getThreadById(threadId);
+             if (!thread) throw new ThreadSendError(404, 'Thread not found');
++            if (leadExact && (!input.model || thread.model !== input.model))
++                throw new ThreadSendError(409, 'Lead worker model changed: ' + threadId);
+             const from = input.fromThreadId ? databaseService.getThreadById(input.fromThreadId) : undefined;
+             // If an active Lead dispatches to a brand-new empty thread via `alma thread send`
+@@ -21709,4 +21733,5 @@ Write it in the same language as the user's message (or the agent's reply if the
+             const metadata: Record<string, unknown> = { automated: true, ...(input.fromThreadId ? { fromThreadId: input.fromThreadId } : {}) };
+             if (this.threadBusy(threadId, 'thread send') || this.threadSendsInFlight.has(threadId)) {
++                if (leadExact) throw new ThreadSendError(409, 'Lead worker is busy: ' + threadId);
+                 if (this.steerActiveGeneration(threadId, userTurn, metadata)) {
+                     const ignored: string[] = [];
+@@ -21730,4 +21755,8 @@ Write it in the same language as the user's message (or the agent's reply if the
+             }
+             const model = await this.resolveAutomatedTurnModel(threadId, 'ThreadSend', input.model);
++            if (leadExact && (!input.model || model !== input.model))
++                throw new ThreadSendError(409, 'Lead worker model unavailable: ' + threadId);
++            if (leadExact && (this.threadBusy(threadId, 'Lead worker') || this.threadSendsInFlight.has(threadId)))
++                throw new ThreadSendError(409, 'Lead worker is busy: ' + threadId);
+             if (!model) throw new ThreadSendError(400, 'No usable model for this thread; pass --model provider:model');
+             // A started turn has no composer to send tool settings: the thread's
+@@ -22214,4 +22243,6 @@ Write it in the same language as the user's message (or the agent's reply if the
+      */
+     private applyThreadSyncSideEffects(type: string, data: any): boolean {
++        // Observe the existing stream without sending a second request or blocking delivery.
++        try { hudLiveMeter.event(type,data); } catch { /* optional telemetry */ }
+         // go-bridge(b79): a list the Go server stored reaches Node's mirror here.
+         if (type === 'todo_update') mirrorTodoUpdate(data);
+@@ -22550,5 +22581,6 @@ Write it in the same language as the user's message (or the agent's reply if the
+         sourceClient: WebSocket,
+         reply: (msg: string) => void,
+-        goClaim?: GoClaim
++        goClaim?: GoClaim,
++        localComposerPeer = false
+     ): Promise<void> {
+         // go-bridge(turns) B26: the Go server claimed this send's thread before
+@@ -22734,4 +22766,10 @@ Write it in the same language as the user's message (or the agent's reply if the
+                     ephemeralModel,
+                     userMessageMetadata,
++                    nativeComposerCommit:
++                        localComposerPeer && payload.type === 'generate_response' && !retryOfMessageId &&
++                        payload.data.nativeComposerCommit === true && this.hasHudUserCommitListener(threadId) &&
++                        mayIntakeFromThread(databaseService.getThreadById(threadId), threadId)
++                            ? nativeComposerIntent(payload.data, optimisticId)
++                            : undefined,
+                     ephemeralContext,
+                     fromQuickChat,
+@@ -24031,5 +24069,5 @@ Write it in the same language as the user's message (or the agent's reply if the
+         this.sendSteerChangeToGo({ action: 'sync', queues: this.pendingSteeringMessages.snapshot(), bodies: this.pendingSteeringMessages.snapshotBodies() }, ws);
+         this.sendStopHoldToGo(null, ws);
+-        type GoClient = { releasePresence?: () => void; phoneShim?: WebSocket };
++        type GoClient = { releasePresence?: () => void; phoneShim?: WebSocket; localComposer?: boolean };
+         const clients = new Map<string, GoClient>();
+         const toGo = (msg: Record<string, unknown>) => {
+@@ -24262,5 +24300,5 @@ Write it in the same language as the user's message (or the agent's reply if the
+             if (env.op === 'open') {
+                 release(clientId);
+-                const c: GoClient = {};
++                const c: GoClient = { localComposer: (env as { localComposer?: unknown }).localComposer === true && env.phone !== true };
+                 if (env.phone === true) {
+                     c.releasePresence = this.mobilePresence.socketOpened();
+@@ -24300,5 +24338,11 @@ Write it in the same language as the user's message (or the agent's reply if the
+                     };
+                 }
+-                void this.handleThreadSyncClientMessage(env.payload, ws, msg => toGo({ op: 'send', clientId, payload: msg }), goClaim);
++                void this.handleThreadSyncClientMessage(
++                    env.payload,
++                    ws,
++                    msg => toGo({ op: 'send', clientId, payload: msg }),
++                    goClaim,
++                    clients.get(clientId)?.localComposer === true
++                );
+             } else if (env.op === 'close') {
+                 release(clientId);
+@@ -27989,4 +28033,29 @@ ${memoryList}`;
+      * options after the preamble's rewrites.
+      */
++    private hasHudUserCommitListener(threadId: string): boolean {
++        return hasHudUserCommitListener(
++            process.env.ALMA_HUD_NATIVE_INTAKE,
++            pluginManager.getActiveThreadId(),
++            threadId,
++            pluginManager.checkPermission(HUD_USER_COMMIT_PLUGIN, 'chat:read')
++        );
++    }
++
++    private offerHudUserCommit(threadId: string, intent: NonNullable<GenerateChatResponseOptions['nativeComposerCommit']>, row: ChatMessage): void {
++        // No replay route or background history reader. Recheck the current
++        // thread, permission and privacy at delivery, after the save succeeded.
++        setImmediate(() => {
++            void deliverHudUserCommit(
++                process.env.ALMA_HUD_NATIVE_INTAKE,
++                pluginManager.getActiveThreadId(),
++                pluginManager.checkPermission(HUD_USER_COMMIT_PLUGIN, 'chat:read'),
++                threadId,
++                () => databaseService.getThreadById(threadId),
++                intent,
++                row
++            ).catch(() => console.warn('[Plugins] HUD committed user event withheld'));
++        });
++    }
++
+     private async prepareTurn(
+         threadId: string,
+@@ -28000,4 +28069,8 @@ ${memoryList}`;
+         const finalizing = this.goTurnBridge?.stopGate(threadId);
+         if (finalizing) await finalizing;
++        // Consume the observer intent here so it cannot be forwarded with
++        // generation options or reused by a later prepare of this turn.
++        const nativeComposerCommit = opts?.nativeComposerCommit;
++        if (opts && nativeComposerCommit) opts.nativeComposerCommit = undefined;
+         // Track user message ID for snapshot association later (declared here for proper scoping)
+         let savedUserMessageId: string | undefined;
+@@ -28146,5 +28219,5 @@ ${memoryList}`;
+             // never carry multi-MB strings (the main "submit freezes the app" cause).
+             const rawUserMessage = {
+-                id: `user-${Date.now()}`,
++                id: nativeComposerCommit ? `user-native-${nativeComposerCommit.optimisticId}` : `user-${Date.now()}`,
+                 role: userMessage.role,
+                 parts: userMessage.parts,
+@@ -28197,4 +28270,5 @@ ${memoryList}`;
+             const withGoClues = <T,>(fn: () => T): T => (goRow && goClues ? shareTimeClueReading(goRow.id, goClues, fn) : fn());
+             let savedUserMessage: ChatMessage;
++            let updatedExistingUserRow = false;
+             if (goRow) {
+                 savedUserMessage = goRow;
+@@ -28204,5 +28278,5 @@ ${memoryList}`;
+                 }
+             } else {
+-                [savedUserMessage] = await this.addMessageForTurn(opts, threadId, uiMessage, {
++                [savedUserMessage, updatedExistingUserRow] = await this.addMessageForTurn(opts, threadId, uiMessage, {
+                     ...userInsertOptions,
+                     metadata: userOrigin,
+@@ -28219,6 +28293,9 @@ ${memoryList}`;
+                 .catch(error => console.warn('[TimeClues] Original-message index failed:', error));
+ 
+-            // Assign user message ID for snapshot association
++            // Assign user message ID for snapshot association.
+             savedUserMessageId = savedUserMessage.id;
++            if (nativeComposerCommit && !updatedExistingUserRow) {
++                this.offerHudUserCommit(threadId, nativeComposerCommit, savedUserMessage);
++            }
+ 
+             // Kick the title off from the user message alone, so the sidebar
+@@ -36800,4 +36877,105 @@ ${memoryList}`;
+             (databaseService.getThreadById(id)?.metadata as Record<string, unknown> | null | undefined)?.isolated === true;
+         setIsolatedThreadLookup(threadIsolated);
++        // Only the active ordinary chat and a subscription allow-list, no message bodies or secrets.
++        hudLiveMeter.setOwner((parent,id)=>{
++            const t=databaseService.getThreadById(id);
++            const m=t?.metadata as Record<string,unknown>|undefined;
++            return !!t && t.isIncognito===true && m?.isolated===true && m.leadParentId===parent;
++        });
++        hudLiveMeter.configure((id,model)=>{
++            const t=databaseService.getThreadById(id);
++            const meta=t?.metadata as Record<string,unknown>|undefined;
++            if (!t || t.isIncognito!==false || t.promptAppId || meta?.isolated || meta?.leadParentId ||
++                meta?.teamChannel || meta?.personalRun || meta?.isCron || meta?.cronFor ||
++                isBotLaneThread(t) || this.getChannelThreadIds().has(id)) return;
++            if(t.workspaceId){
++                const ws=databaseService.getWorkspaceById(t.workspaceId);
++                if(!ws || ws.remoteHostId)return;
++            }
++            // Activation and settlement only. Do not fetch a conversation transcript or query per token.
++            let total=0, known=false;
++            const settledIds:string[]=[];
++            for(const msg of databaseService.getMessageMetadataByThreadId(id)){
++                const u=msg.metadata?.usage;
++                if(!u)continue;
++                const n=u.totalTokens ?? (Number.isFinite(u.inputTokens)&&Number.isFinite(u.outputTokens)
++                    ?u.inputTokens+u.outputTokens:null);
++                if(Number.isSafeInteger(n)&&n>=0){total+=n;known=true;settledIds.push(msg.id)}
++            }
++            let cost:number|null=null, outputPrice:number|null=null, included=false;
++            const current=model||t.model;
++            const rows=databaseService.getThreadUsageSince(id,'1970-01-01T00:00:00.000Z');
++            const breakdown:{model:string,total:number,current:boolean,cost?:number|null}[]=rows.slice(0,32).flatMap(row=>{
++                const key=row.model.split(':').pop()||'';
++                const label=/^[a-z0-9][a-z0-9._+ -]{0,63}$/i.test(key) && !/^(sk-|alma$|unknown$)/i.test(key)?key:'型号待核实';
++                const count=row.inputTokens+row.outputTokens;
++                return Number.isSafeInteger(count)&&count>=0?[{model:label,total:count,current:row.model===current}]:[];
++            });
++            try {
++                if(isCapabilitiesCacheReady() && current){
++                    const price=this.resolveModelPricing(current);
++                    if(price && typeof price.output==='number' && price.output>=0 && Number.isFinite(price.output)){
++                        outputPrice=price.output;
++                        included=price.output===0 && price.input===0 && !price.cacheRead && !price.cacheWrite;
++                    }
++                    let sum=0,covered=0;
++                    for(const [index,row] of rows.entries()){
++                        const p=row.model ? this.resolveModelPricing(row.model) : undefined;
++                        if(!p || !Number.isFinite(p.input)||!Number.isFinite(p.output)||p.input<0||p.output<0||
++                          ![row.inputTokens,row.outputTokens,row.cachedTokens??0,row.cacheWriteTokens??0].every(n=>Number.isSafeInteger(n)&&n>=0)||
++                          row.cachedTokens&&(!Number.isFinite(p.cacheRead)||(p.cacheRead??0)<0)||row.cacheWriteTokens&&(!Number.isFinite(p.cacheWrite)||(p.cacheWrite??0)<0)) {
++                            covered=NaN;continue;
++                        }
++                        covered+=row.inputTokens+row.outputTokens;
++                        const lineCost=calculateCost({inputTokens:row.inputTokens,outputTokens:row.outputTokens,
++                            cachedInputTokens:row.cachedTokens,cacheWriteInputTokens:row.cacheWriteTokens},p).totalCost;
++                        if(!Number.isFinite(lineCost)||lineCost<0){covered=NaN;continue}
++                        sum+=lineCost;
++                        if(breakdown.length===Math.min(32,rows.length)&&breakdown[index])breakdown[index].cost=lineCost;
++                    }
++                    if(covered===total && (rows.length || !known) && Number.isFinite(sum) && sum>=0)cost=sum;
++                    if(cost===null||cost>0)included=false;
++                }
++            } catch {cost=null;included=false}
++            return {settledIds:settledIds.slice(-64),total:known?total:null,cost,outputPrice,included,breakdown,generating:!!t.isGenerating};
++        });
++        pluginManager.setHudLeadReader(id => readHudLeadSnapshot(id, {
++            port: this.port,
++            thread: () => {
++                const t = databaseService.getThreadById(id);
++                if (!t || isBotLaneThread(t) || this.getChannelThreadIds().has(id)) return;
++                if (t.workspaceId) {
++                    const ws = databaseService.getWorkspaceById(t.workspaceId);
++                    if (!ws || ws.remoteHostId) return;
++                }
++                return t;
++            },
++            provider: key => providerRegistry.get(key)?.definition,
++            enabled: key => this.getPluginProviderEnabledModels(key),
++            deepseek: () => databaseService.getProviderByIdFromDatabaseOnly('deepseek'),
++            agy: () => {
++                const row = databaseService.getProviderByIdFromDatabaseOnly('antigravity-acp');
++                if (!row || row.type !== 'acp' || !row.enabled) return;
++                const official = path.join(os.homedir(), '.local/bin/agy');
++                if (row.acpCommand !== 'agy' && row.acpCommand !== official) return;
++                // Same resolver as readAgyUsage. Do not launch anything or install a fallback.
++                const usage = resolveAcpLaunch('agy', ['acp']);
++                const launch = resolveAcpLaunch(row.acpCommand, row.acpArgs ?? []);
++                if (usage.source !== 'agy-cli' || usage.command !== official || launch.command !== official ||
++                    launch.args.length !== 1 || launch.args[0] !== 'acp') return;
++                const stat = fs.statSync(official);
++                if (!stat.isFile() || !(stat.mode & 0o111)) return;
++                return {row, binary: [fs.realpathSync(official),stat.dev,stat.ino,stat.size,stat.mtimeMs].join(':')};
++            },
++            readings: () => {
++                const file = path.join(os.homedir(), 'Library/Application Support/app.agenthud.mac/last-account-readings.json');
++                if (fs.realpathSync(file) !== file || !fs.lstatSync(file).isFile()) return;
++                const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
++                try {
++                    const st = fs.fstatSync(fd);
++                    if (st.isFile() && st.size <= 25_000_000) return JSON.parse(fs.readFileSync(fd, 'utf8'));
++                } finally { fs.closeSync(fd); }
++            },
++        }));
+         // Set chat callbacks for plugin context
+         pluginManager.setChatCallbacks(

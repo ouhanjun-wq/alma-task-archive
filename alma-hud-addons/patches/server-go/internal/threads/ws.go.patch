@@ -1,0 +1,30 @@
+diff --git a/server-go/internal/threads/ws.go b/server-go/internal/threads/ws.go
+--- a/server-go/internal/threads/ws.go
++++ b/server-go/internal/threads/ws.go
+@@ -287,11 +287,12 @@ var closeBridged = func(ch *wshub.Channel) { ch.CloseAll(websocket.StatusGoingAw
+ 
+ type envelope struct {
+-	Type     string `json:"type"`
+-	Op       string `json:"op"`
+-	ClientID string `json:"clientId"`
+-	Phone    *bool  `json:"phone,omitempty"`
+-	Payload  string `json:"payload,omitempty"`
+-	Code     *int   `json:"code,omitempty"`
+-	Reason   string `json:"reason,omitempty"`
++	Type          string `json:"type"`
++	Op            string `json:"op"`
++	ClientID      string `json:"clientId"`
++	Phone         *bool  `json:"phone,omitempty"`
++	LocalComposer bool   `json:"localComposer,omitempty"`
++	Payload       string `json:"payload,omitempty"`
++	Code          *int   `json:"code,omitempty"`
++	Reason        string `json:"reason,omitempty"`
+ 	// B3 turn ops.
+ 	Turn   json.RawMessage `json:"turn,omitempty"`
+@@ -379,5 +380,5 @@ func (s *Service) onOpen(c *wshub.Client) error {
+ 	}
+ 	phone := s.IsPhone != nil && c.Request != nil && s.IsPhone(c.Request)
+-	if err := s.toNode(c, envelope{Op: "open", ClientID: id, Phone: &phone}); err != nil {
++	if err := s.toNode(c, envelope{Op: "open", ClientID: id, Phone: &phone, LocalComposer: localComposerPeer(c.Request, phone)}); err != nil {
+ 		return err
+ 	}

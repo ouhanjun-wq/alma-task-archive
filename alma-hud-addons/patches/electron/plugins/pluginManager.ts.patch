@@ -1,0 +1,57 @@
+diff --git a/electron/plugins/pluginManager.ts b/electron/plugins/pluginManager.ts
+--- a/electron/plugins/pluginManager.ts
++++ b/electron/plugins/pluginManager.ts
+@@ -18,5 +18,6 @@ import {
+     PluginManifestSchema,
+ } from './types';
+-import { pluginHooks } from './hooks';
++import { pluginHooks, runForThread } from './hooks';
++import {hudLiveMeter, type Reading} from './hudLiveUsage';
+ import { pluginPanelManager } from './panelManager';
+ import { statusBarManager } from './statusBarManager';
+@@ -208,4 +209,9 @@ class PluginManager {
+     /** Last thread the renderer opened (POST /api/threads/:id/activate); backs chat.getActiveThread(). */
+     private activeThreadId: string | null = null;
++    private hudLeadReader?: (threadId: string) => Promise<unknown>;
++
++    setHudLeadReader(reader: (threadId: string) => Promise<unknown>): void {
++        this.hudLeadReader = reader;
++    }
+ 
+     constructor() {
+@@ -259,4 +265,5 @@ class PluginManager {
+     setActiveThreadId(id: string | null): void {
+         this.activeThreadId = id;
++        hudLiveMeter.select(id);
+     }
+ 
+@@ -645,4 +652,29 @@ export default _default;
+             });
+ 
++            // Never expose this projection to a workspace plugin shadowing the global HUD.
++            if (id === 'hud-suite' && plugin.source === 'global' &&
++                path.resolve(plugin.sourcePath) === path.resolve(this.globalPluginsPath, id)) {
++                const allowed = () => this.pluginContexts.get(id) === context &&
++                    this.checkPermission(id, 'chat:read') && this.checkPermission(id, 'filesystem:read') &&
++                    this.checkPermission(id, 'network:localhost') &&
++                    this.checkPermission(id, 'tools:register') && this.checkPermission(id, 'ui:webview');
++                Object.defineProperty(context, 'hudContextGauge', {value:(id:string)=>{
++                    if(!allowed()||!this.activeThreadId)return;
++                    return hudLiveMeter.gauge(this.activeThreadId,id);
++                }});
++                Object.defineProperty(context, 'watchHudUsage', { value: (cb:(r:Reading|null)=>void) => {
++                    if(!allowed() || typeof cb!=='function')return;
++                    return hudLiveMeter.subscribe({allowed,publish:r=>{
++                        if(!r || !allowed() || r.threadId!==this.activeThreadId){cb(null);return}
++                        runForThread(r.threadId,()=>cb(r));
++                    }},this.activeThreadId);
++                } });
++                Object.defineProperty(context, 'hudLeadSnapshot', { value: async () => {
++                    const parent = this.activeThreadId;
++                    if (!parent || !allowed() || !this.hudLeadReader) return undefined;
++                    const projection = await this.hudLeadReader(parent);
++                    return allowed() && this.activeThreadId === parent ? projection : undefined;
++                } });
++            }
+             this.pluginContexts.set(id, context);
+ 

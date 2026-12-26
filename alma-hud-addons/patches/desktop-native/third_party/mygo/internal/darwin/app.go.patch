@@ -1,0 +1,23 @@
+diff --git a/desktop-native/third_party/mygo/internal/darwin/app.go b/desktop-native/third_party/mygo/internal/darwin/app.go
+--- a/desktop-native/third_party/mygo/internal/darwin/app.go
++++ b/desktop-native/third_party/mygo/internal/darwin/app.go
+@@ -4,4 +4,5 @@ package darwin
+ 
+ import (
++	"os"
+ 	"strings"
+ 	"unsafe"
+@@ -301,5 +302,5 @@ func registerAppDelegate() {
+ 		method("applicationDidFinishLaunching:", func(self id, _ objc.SEL, n id) {
+ 			b := theBackend
+-			if send(b.app, "activationPolicy") == nsApplicationActivationPolicyRegular {
++			if os.Getenv("ALMA_F521_INACTIVE") != "1" && send(b.app, "activationPolicy") == nsApplicationActivationPolicyRegular {
+ 				// Plain executables (go run) do not come to the front on
+ 				// their own.
+@@ -400,5 +401,5 @@ type appController struct{ b *Backend }
+ func (a appController) SetActivationPolicy(p string) {
+ 	send(a.b.app, "setActivationPolicy:", activationPolicy(p))
+-	if p == "regular" {
++	if p == "regular" && os.Getenv("ALMA_F521_INACTIVE") != "1" {
+ 		send(a.b.app, "activateIgnoringOtherApps:", 1)
+ 	}

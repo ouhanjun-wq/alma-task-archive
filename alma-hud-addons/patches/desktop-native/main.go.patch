@@ -1,0 +1,38 @@
+diff --git a/desktop-native/main.go b/desktop-native/main.go
+--- a/desktop-native/main.go
++++ b/desktop-native/main.go
+@@ -25,4 +25,15 @@ import (
+ 
+ func main() {
++	if len(os.Args) == 5 && os.Args[1] == "--f521-fixture" && os.Getenv("ALMA_F521_FIXTURE") == "1" {
++		w := 324
++		if os.Args[3] == "wide" {
++			w = 1280
++		}
++		if app.F521Fixture(os.Args[2], w, os.Args[4] == "dark") != nil {
++			os.Exit(1)
++		}
++		return
++	}
++
+ 	app.LaunchMark("main")     // launch_trace.go: ALMA_LAUNCH_TRACE only
+ 	nupdate.KeepInheritedFDs() // nupdate/sl1_inherited_fds_linux.go: an AppImage runtime's keepalive pipe stays out of every child
+@@ -93,5 +104,5 @@ func main() {
+ 			opensLocal = false // shown (or minimized) by the launch, not at once
+ 		}
+-		silentRestore := opensLocal && a.UpdRestoreSilentLaunch()
++		silentRestore := opensLocal && (a.UpdRestoreSilentLaunch() || os.Getenv("ALMA_F521_INACTIVE") == "1")
+ 		first := opts
+ 		first.Hidden = !opensLocal || silentRestore // a remembered host opens instead (or asks first); silent OS-workspace restore shows inactive
+@@ -105,4 +116,5 @@ func main() {
+ 		})
+ 		a.Attach(win)
++		a.HudInit()
+ 		if a.Gd1Boot(opensLocal) {
+ 			return // gd1_launch.go: client-only: no backend, no tray, no ports
+@@ -146,4 +158,5 @@ func main() {
+ 		app.LocalFlush() // local_store.go: the last moment's drafts and settings, before any wait
+ 		app.Gb1Flush()   // gb1_posthog.go: send what is queued, ≤2s
++		a.HudClose()
+ 		a.Close()
+ 		app.LocalFlush() // and what closing changed

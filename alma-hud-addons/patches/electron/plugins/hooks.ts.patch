@@ -1,0 +1,92 @@
+diff --git a/electron/plugins/hooks.ts b/electron/plugins/hooks.ts
+--- a/electron/plugins/hooks.ts
++++ b/electron/plugins/hooks.ts
+@@ -331,5 +331,18 @@ export interface ProviderModelsTransformOutput {
+ // ============================================================================
+ 
++export const HUD_USER_COMMIT_HOOK = 'chat.message.didCommitUser';
++export const HUD_USER_COMMIT_PLUGIN = 'hud-suite';
++
+ export interface HookDefinitions {
++    [HUD_USER_COMMIT_HOOK]: {
++        input: Readonly<{
++            threadId: string;
++            messageId: string;
++            source: 'native-composer';
++            replay: false;
++            text: string;
++        }>;
++        output: void;
++    };
+     // Chat lifecycle hooks
+     'chat.message.willSend': {
+@@ -424,4 +437,9 @@ export type HookHandler<T extends HookName> = (
+ ) => Promise<void> | void;
+ 
++export interface HookOptions {
++    priority?: number;
++    threadId?: string;
++}
++
+ export interface HookRegistration<T extends HookName = HookName> {
+     pluginId: string;
+@@ -429,4 +447,5 @@ export interface HookRegistration<T extends HookName = HookName> {
+     handler: HookHandler<T>;
+     priority: number;
++    threadId?: string;
+ }
+ 
+@@ -441,5 +460,14 @@ class PluginHooksRegistry {
+      * Register a hook handler
+      */
+-    register<T extends HookName>(pluginId: string, hookName: T, handler: HookHandler<T>, options?: { priority?: number }): Disposable {
++    register<T extends HookName>(pluginId: string, hookName: T, handler: HookHandler<T>, options?: HookOptions): Disposable {
++        const threadId = hookName === HUD_USER_COMMIT_HOOK ? options?.threadId?.trim() : undefined;
++        if (hookName === HUD_USER_COMMIT_HOOK) {
++            if (pluginId !== HUD_USER_COMMIT_PLUGIN || !threadId) {
++                throw new Error('HUD message intake requires an explicit conversation');
++            }
++            if (this.hooks.get(hookName)?.some(registration => registration.threadId === threadId)) {
++                throw new Error('HUD message intake already subscribed for this conversation');
++            }
++        }
+         const registration: HookRegistration<T> = {
+             pluginId,
+@@ -447,4 +475,5 @@ class PluginHooksRegistry {
+             handler,
+             priority: options?.priority ?? 0,
++            threadId,
+         };
+ 
+@@ -494,5 +523,5 @@ class PluginHooksRegistry {
+         const registrations = this.hooks.get(hookName) || [];
+ 
+-        if (registrations.length === 0 || withheldForIsolation(hookName, input)) {
++        if (hookName === HUD_USER_COMMIT_HOOK || registrations.length === 0 || withheldForIsolation(hookName, input)) {
+             return output as HookDefinitions[T]['output'];
+         }
+@@ -518,12 +547,14 @@ class PluginHooksRegistry {
+      */
+     async triggerFor<T extends HookName>(pluginId: string, hookName: T, input: HookDefinitions[T]['input']): Promise<void> {
+-        if (withheldForIsolation(hookName, input)) return;
+-        for (const registration of this.hooks.get(hookName) || []) {
++        if ((hookName === HUD_USER_COMMIT_HOOK && pluginId !== HUD_USER_COMMIT_PLUGIN) || withheldForIsolation(hookName, input)) return;
++        for (const registration of [...(this.hooks.get(hookName) || [])]) {
+             if (registration.pluginId !== pluginId) continue;
++            if (hookName === HUD_USER_COMMIT_HOOK && registration.threadId !== threadIdOf(input)) continue;
+             try {
+                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                 await hookThread.run(threadIdOf(input), () => registration.handler(input, undefined as any));
+             } catch (error) {
+-                console.error(`[Plugins] Error in hook handler for ${hookName} (plugin: ${registration.pluginId}):`, error);
++                console.error(`[Plugins] Error in hook handler for ${hookName} (plugin: ${registration.pluginId}):`,
++                    hookName === HUD_USER_COMMIT_HOOK ? 'handler failed' : error);
+             }
+         }
+@@ -536,5 +567,5 @@ class PluginHooksRegistry {
+     async triggerExcept<T extends HookName>(pluginId: string, hookName: T, input: HookDefinitions[T]['input']): Promise<void> {
+         const registrations = (this.hooks.get(hookName) || []).filter(r => r.pluginId !== pluginId);
+-        if (registrations.length === 0 || withheldForIsolation(hookName, input)) return;
++        if (hookName === HUD_USER_COMMIT_HOOK || registrations.length === 0 || withheldForIsolation(hookName, input)) return;
+         console.log(`[Plugins] Triggering hook: ${hookName} with ${registrations.length} handlers`);
+         for (const registration of registrations) {

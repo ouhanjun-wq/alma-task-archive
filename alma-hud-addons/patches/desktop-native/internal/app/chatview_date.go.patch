@@ -1,0 +1,11 @@
+diff --git a/desktop-native/internal/app/chatview_date.go b/desktop-native/internal/app/chatview_date.go
+--- a/desktop-native/internal/app/chatview_date.go
++++ b/desktop-native/internal/app/chatview_date.go
+@@ -206,4 +206,7 @@ func cvLocaleTime(s string, loc *time.Location) string {
+ func (a *App) cvPage(c *ui.Context, p *theme.Palette) bool {
+ 	switch {
++	case a.cvRoute() == hudRoute: // unified HUD workspace (hud_page.go)
++		a.hudPage(c, p)
++		return true
+ 	case a.cvRoute() == bdRoute: // boards (bd_page.go), beside the herdr sidebar
+ 		a.bdPage(c, p)

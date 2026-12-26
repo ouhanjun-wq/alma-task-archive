@@ -1,0 +1,166 @@
+diff --git a/desktop-native/internal/app/ux21_focusback_test.go b/desktop-native/internal/app/ux21_focusback_test.go
+--- a/desktop-native/internal/app/ux21_focusback_test.go
++++ b/desktop-native/internal/app/ux21_focusback_test.go
+@@ -46,2 +46,162 @@ func TestUx21FocusBack(t *testing.T) {
+ 	}
+ }
++
++func TestHudReturnComposerSelection(t *testing.T) {
++	for _, target := range []string{"Back", "Hello"} {
++		t.Run(target, func(t *testing.T) { testHudReturnComposerSelection(t, target) })
++	}
++}
++
++func testHudReturnComposerSelection(t *testing.T, target string) {
++	t.Helper()
++	a, _ := liveApp()
++	defer a.HudClose()
++	a.defaultModel = "p:m"
++	tt := ui.NewTester(a.View, 1200, 800)
++	click := func(label string) {
++		t.Helper()
++		r, ok := tt.Find(label)
++		if !ok {
++			t.Fatalf("missing %q", label)
++		}
++		tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
++		tt.Frame()
++		tt.Frame()
++	}
++	tt.Frame()
++	r, ok := tt.Find("Attach files")
++	if !ok {
++		t.Fatal("no composer")
++	}
++	tt.ClickAt(r.X+40, r.Y-30)
++	tt.Type("甲乙丙")
++	tt.Key(ui.Shift, ui.KeyLeft)
++	tt.Frame()
++	if a.draft["t1"] != "甲乙丙" || a.cv.composerFocus != (cvComposerFocus{thread: "t1", anchor: 3, caret: 2, focused: true}) {
++		t.Fatalf("before leaving: draft %q, focus %+v", a.draft["t1"], a.cv.composerFocus)
++	}
++	click("HUD 工作台")
++	if a.cvRoute() != hudRoute {
++		t.Fatalf("opened %q, want HUD", a.cvRoute())
++	}
++	click(target)
++	if a.cvRoute() != "t1" || !a.f6.inCmp {
++		t.Fatalf("returned to %q, composer focused: %v", a.cvRoute(), a.f6.inCmp)
++	}
++	tt.SetSize(740, 720)
++	tt.Frame()
++	tt.Type("丁")
++	tt.Frame()
++	if got := a.draft["t1"]; got != "甲乙丁" {
++		t.Fatalf("selection after return and resize: draft %q, want 甲乙丁", got)
++	}
++}
++
++func TestHudReturnWithoutComposerFocus(t *testing.T) {
++	a, _ := liveApp()
++	a.navigate(hudRoute)
++	a.goBack()
++	if a.current != "t1" || a.cv.hudResumeFocus != (cvComposerFocus{thread: "t1"}) {
++		t.Fatalf("unexpected return focus: thread %q, request %+v", a.current, a.cv.hudResumeFocus)
++	}
++}
++
++func TestHudChatPanelKeepsNativeChatAndDraft(t *testing.T) {
++	a, tt := paneAnimAlmaApp(t, "standard", 1600, 800)
++	defer a.HudClose()
++	a.defaultModel = "p:m"
++	ts := a.state("t1")
++	ts.data.Messages[1] = mustMsg("a1", "assistant", "原生主聊仍可阅读", 1)
++	a.threads = append(a.threads, api.Thread{ID: "t2", Title: "Other", UpdatedAt: time.Now().UTC().Format(time.RFC3339)})
++	a.state("t2").data = &api.ThreadWithMessages{Thread: a.threads[1]}
++	paneSettle(tt)
++
++	find := func(label string) ui.Rect {
++		t.Helper()
++		r, ok := tt.Find(label)
++		if !ok {
++			t.Fatalf("missing %q", label)
++		}
++		return r
++	}
++	click := func(label string) {
++		t.Helper()
++		r := find(label)
++		tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
++		paneSettle(tt)
++	}
++
++	attach := find("Attach files")
++	tt.ClickAt(attach.X+40, attach.Y-30)
++	tt.Type("甲")
++	click("显示 HUD 聊天侧栏")
++	if a.current != "t1" || !a.f6.inCmp || a.pc.hudWidth != hudChatWidth {
++		t.Fatalf("opening HUD changed chat route or focus: %q, %v, width %v", a.current, a.f6.inCmp, a.pc.hudWidth)
++	}
++	left := find("HUD 工作台")
++	message := find("原生主聊仍可阅读")
++	right := find("HUD 协作")
++	if left.X+left.W > message.X || message.X+message.W > right.X {
++		t.Fatalf("three columns overlap: left=%+v message=%+v HUD=%+v", left, message, right)
++	}
++	find("HUD 实时引擎尚未连接")
++	tt.Type("乙")
++	tt.SetSize(760, 800)
++	paneSettle(tt)
++	if a.pc.hudWidth != 0 || tt.HasText("HUD 协作") || !a.f6.inCmp {
++		t.Fatal("narrow window should hide HUD and preserve composer focus")
++	}
++	find("原生主聊仍可阅读")
++	find("Attach files")
++	tt.Type("丙")
++	tt.SetSize(1600, 800)
++	paneSettle(tt)
++	find("HUD 协作")
++	if got := a.draft["t1"]; got != "甲乙丙" {
++		t.Fatalf("draft after resize = %q", got)
++	}
++
++	click("Other")
++	tt.Type("另一份")
++	find("HUD 协作")
++	click("Hello")
++	if a.current != "t1" || a.draft["t1"] != "甲乙丙" || a.draft["t2"] != "另一份" {
++		t.Fatalf("thread switch changed drafts: current=%q draft1=%q draft2=%q", a.current, a.draft["t1"], a.draft["t2"])
++	}
++	click("工作台全页")
++	if a.cvRoute() != hudRoute || tt.HasText("HUD 协作") {
++		t.Fatal("full page should replace the chat route and release the panel placement")
++	}
++	click("Hello")
++	find("HUD 协作")
++	if a.current != "t1" || a.draft["t1"] != "甲乙丙" {
++		t.Fatal("selecting the same chat did not restore the chat and its draft")
++	}
++	click("收起协作面板")
++	if a.pc.hudWidth != 0 || tt.HasText("HUD 协作") {
++		t.Fatal("panel did not collapse")
++	}
++}
++
++func TestHudChatPanelYieldsToArtifacts(t *testing.T) {
++	a, tt := paneAnimAlmaApp(t, "standard", 1800, 800)
++	defer a.HudClose()
++	a.hudState().chatOpen = true
++	paneSettle(tt)
++	a.artOpen(artTabOutputs)
++	paneSettle(tt)
++	if !a.artS().open || a.artS().tab != artTabOutputs || a.pc.hudWidth != hudChatWidth {
++		t.Fatalf("wide window should show both panels: artifacts=%v/%q HUD=%v", a.artS().open, a.artS().tab, a.pc.hudWidth)
++	}
++	tt.SetSize(1200, 800)
++	paneSettle(tt)
++	if !a.artS().open || a.artS().tab != artTabOutputs || a.pc.hudWidth != 0 {
++		t.Fatalf("HUD should yield space to the existing dock: artifacts=%v/%q HUD=%v", a.artS().open, a.artS().tab, a.pc.hudWidth)
++	}
++	paneFindProseRect(t, tt, paneAnimLongProse)
++	tt.SetSize(1800, 800)
++	paneSettle(tt)
++	if !a.artS().open || a.pc.hudWidth != hudChatWidth {
++		t.Fatal("HUD should reappear when the original layout fits")
++	}
++}

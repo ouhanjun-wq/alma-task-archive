@@ -1,0 +1,38 @@
+diff --git a/desktop-native/internal/app/messages_markdown.go b/desktop-native/internal/app/messages_markdown.go
+--- a/desktop-native/internal/app/messages_markdown.go
++++ b/desktop-native/internal/app/messages_markdown.go
+@@ -2,5 +2,5 @@ package app
+ 
+ // The assistant's prose, set as a calm article rather than a dashboard:
+-// 15px text at 1.7 in a softened ink, headings that bind to what follows
++// 15px text with room between paragraphs, headings that bind to what follows
+ // them, code and tables without frames, one hue for keywords, one for
+ // strings, and the table's copy/download floating on hover.
+@@ -24,13 +24,13 @@ import (
+ var msgIcDownload = lucide(`<path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path>`)
+ 
+-// The reply's type and rhythm: 15px (Font Size zooms the window) at 1.7;
+-// blocks .85em apart; a heading 1.7em below what comes before it and .4em
++// The reply's type and rhythm: 15px (Font Size zooms the window);
++// blocks one em apart; a heading 1.6em below what comes before it and .45em
+ // above its text; a rule 1.6em clear.
+ const (
+ 	msgProseSize       = 15
+-	msgProseLine       = 1.7
+-	msgProseBlockGap   = .85
+-	msgProseHeadTop    = 1.7
+-	msgProseHeadBottom = .4
++	msgProseLine       = 1.55
++	msgProseBlockGap   = 1
++	msgProseHeadTop    = 1.6
++	msgProseHeadBottom = .45
+ 	msgProseRuleGap    = 1.6
+ 	msgProseCodeSize   = 13 // a code block's code, at msgProseCodeLine
+@@ -46,4 +46,7 @@ func msgProseTheme(th *markdown.Theme, p *theme.Palette) {
+ 	th.NestedListSpacing *= k
+ 	th.FontSize, th.LineHeight = msgProseSize, msgProseLine
++	if p.Dark {
++		th.LineHeight += .05
++	}
+ 	th.CodeLineHeight = msgProseCodeLine
+ 	th.CodeBlockPadding = 14. / msgProseSize // w5_codeblock.go adds 2px at the sides

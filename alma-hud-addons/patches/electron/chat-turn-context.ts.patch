@@ -1,0 +1,10 @@
+diff --git a/electron/chat-turn-context.ts b/electron/chat-turn-context.ts
+--- a/electron/chat-turn-context.ts
++++ b/electron/chat-turn-context.ts
+@@ -116,4 +116,6 @@ export interface GenerateChatResponseOptions {
+     goEntered?: GoEnteredRow;
+     source?: string;
++    /** Normal UI submission verified at WebSocket ingress, not persisted. */
++    nativeComposerCommit?: { optimisticId: string; text: string };
+     /** The bot a Bot Room / Team channel turn speaks as (Go's StartBotTurn). */
+     botId?: string;

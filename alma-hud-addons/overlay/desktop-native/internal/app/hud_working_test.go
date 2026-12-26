@@ -1,0 +1,53 @@
+package app
+
+import (
+	"github.com/egoist/mygo/ui"
+	"image/png"
+	"os"
+	"testing"
+)
+
+func TestHudWorkingFan(t *testing.T) {
+	prev := qwPlItems
+	defer func() { qwPlSetStatusBar(prev); hudOrbit = "" }()
+	a, _ := liveApp()
+	item := qwPlStatusItem{ID: "hud-suite:working", PluginID: "hud-suite", Text: "Astra +5", Visible: true, Tooltip: "Astra\nGemini Neon\nClaude\nDeepSeek\nGemini Carbon\nCodex"}
+	qwPlSetStatusBar([]qwPlStatusItem{item})
+	tt := ui.NewTester(a.View, 860, 640)
+	frames := func() {
+		for i := 0; i < 4; i++ {
+			tt.Frame()
+			tt.Advance(200e6)
+		}
+		tt.Frame()
+	}
+	frames()
+	if err := tt.Click(item.Text); err != nil {
+		t.Fatal(err)
+	}
+	frames()
+	if !tt.HasText("Claude") {
+		t.Fatalf("missing agent, open=%v texts=%q", hudOrbit, tt.Texts())
+	}
+	for i, n := range []string{"light", "dark"} {
+		tt.SetDark(i == 1)
+		frames()
+		if dir := os.Getenv("HUD_TEST_SHOTS"); dir != "" {
+			f, e := os.Create(dir + "/native-" + n + ".png")
+			if e != nil {
+				t.Fatal(e)
+			}
+			if err := png.Encode(f, tt.Image()); err != nil {
+				t.Fatal(err)
+			}
+			f.Close()
+		}
+	}
+	item.Text = "Astra"
+	item.Tooltip = "Astra"
+	qwPlSetStatusBar([]qwPlStatusItem{item})
+	frames()
+	if tt.HasText("Claude") || !tt.HasText("Astra") {
+		t.Fatal("stale agents")
+	}
+}

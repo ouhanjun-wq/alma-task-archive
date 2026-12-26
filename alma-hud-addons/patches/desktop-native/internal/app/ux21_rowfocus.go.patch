@@ -1,0 +1,10 @@
+diff --git a/desktop-native/internal/app/ux21_rowfocus.go b/desktop-native/internal/app/ux21_rowfocus.go
+--- a/desktop-native/internal/app/ux21_rowfocus.go
++++ b/desktop-native/internal/app/ux21_rowfocus.go
+@@ -10,5 +10,5 @@ func (a *App) ux21OpenRow(id string) {
+ 	}
+ 	a.navigate(id)
+-	if a.current == id {
++	if a.current == id && !(a.cv.hudResumeFocus.thread == id && a.cv.hudResumeFocus.focused) {
+ 		a.cmp.refFocus = &id // taken by the composer's next frame (composer.go)
+ 	}

@@ -1,0 +1,86 @@
+diff --git a/desktop-native/internal/app/pane_chrome.go b/desktop-native/internal/app/pane_chrome.go
+--- a/desktop-native/internal/app/pane_chrome.go
++++ b/desktop-native/internal/app/pane_chrome.go
+@@ -29,4 +29,5 @@ type paneChromeState struct {
+ 	sideTarget float32 // sum of flanking horizontal side panel widths once settled
+ 	sideRest   float32 // sideTarget when all side panels were last settled
++	hudWidth   float32 // reserved by the HUD chat panel this frame
+ 	rightNow   float32 // the panels right of main (Lead, artifact, dock) now
+ 	mainNow    float32 // max(0, winW - sideNow)
+@@ -49,5 +50,5 @@ func (pc *paneChromeState) curDelta() float32 {
+ 
+ // paneChromeBegin snapshots the current and settled widths of all horizontal
+-// side panels (left sidebar, Lead panel, Artifact panel, Artifacts dock)
++// side panels (left sidebar, Lead panel, Artifact panel, Artifacts dock, HUD)
+ // before main builds.
+ func (a *App) paneChromeBegin(c *ui.Context) {
+@@ -72,4 +73,8 @@ func (a *App) paneChromeBegin(c *ui.Context) {
+ 	sideNow := sbCur + leadCur + apCur + dockCur
+ 	sideTarget := sbTarget + leadTarget + apTarget + dockTarget
++	// Files, Artifacts and Lead get their regular allocation first.
++	hudWidth := a.hudChatPanelWidth(winW - max(sideNow, sideTarget))
++	sideNow += hudWidth
++	sideTarget += hudWidth
+ 	resizing := sbResize || apResize || dockResize
+ 	animating := !resizing && (sbAnim || leadAnim || apAnim || dockAnim)
+@@ -79,5 +84,6 @@ func (a *App) paneChromeBegin(c *ui.Context) {
+ 	pc.sideNow = sideNow
+ 	pc.sideTarget = sideTarget
+-	pc.rightNow = leadCur + apCur + dockCur
++	pc.hudWidth = hudWidth
++	pc.rightNow = leadCur + apCur + dockCur + hudWidth
+ 	pc.mainNow = max(0, winW-sideNow)
+ 	pc.mainTarget = max(0, winW-sideTarget)
+@@ -205,13 +211,12 @@ type (
+ // paneHoldRowW computes the held content width for rows inside mainpane's
+ // virtualized chat list during any horizontal side-panel animation.
+-// Returns (holdRowW, curListW): when holdRowW > 0, rows should set Width(holdRowW)
+-// so text wraps at most once for the whole animation and never jiggles under
+-// ccwMaxW or 1-frame-stale Bounds().W.
+-func (a *App) paneHoldRowW(pane ui.Element, ts *threadState, split bool, ll, lrDef float32) (holdRowW, curListW float32) {
++// When holdRowW is positive, rows hold that width and derive their insets
++// from insetW, the same pane width they will use after the transition.
++func (a *App) paneHoldRowW(pane ui.Element, ts *threadState, split bool, ll, lrDef float32) (holdRowW, curListW, insetW float32) {
+ 	restListW := ui.Local(pane, paneListRestKey{}, func() float32 { return 0 })
+ 	restRowW := ui.Local(pane, paneRowRestKey{}, func() float32 { return 0 })
+ 	restGutter := ui.Local(pane, paneGutterKey{}, func() float32 { return 0 })
+ 	if restListW == nil || restRowW == nil || restGutter == nil {
+-		return 0, 0
++		return 0, 0, 0
+ 	}
+ 	lb := pane.LayoutBounds()
+@@ -221,8 +226,8 @@ func (a *App) paneHoldRowW(pane ui.Element, ts *threadState, split bool, ll, lrD
+ 			*restListW = lb.W
+ 		}
+-		return 0, lb.W
++		return 0, lb.W, lb.W
+ 	}
+ 	if split {
+-		return *restRowW, lb.W
++		return *restRowW, lb.W, *restListW
+ 	}
+ 	var targetListW float32
+@@ -235,13 +240,13 @@ func (a *App) paneHoldRowW(pane ui.Element, ts *threadState, split bool, ll, lrD
+ 		targetListW = pc.mainTarget
+ 	default:
+-		return *restRowW, lb.W
++		return *restRowW, lb.W, *restListW
+ 	}
+ 	targetLR := a.t2ListPadRTarget(ts, lrDef)
+-	tEl, tEr := ccwExtra(targetListW, a.ccwMaxW(), ll, targetLR)
++	tEl, tEr := ccwExtra(targetListW, a.ccwMainMaxW(), ll, targetLR)
+ 	w := targetListW - (ll + tEl) - (targetLR + tEr) - *restGutter
+ 	if w > 0 {
+-		return w, curListW
++		return w, curListW, targetListW
+ 	}
+-	return 0, curListW
++	return 0, curListW, targetListW
+ }
+ 
+@@ -340,5 +345,4 @@ func (a *App) paneHdcRestGutter(chatCol ui.Element) float32 {
+ }
+ 
+-
+ // paneComposerW returns the composer column's current width for cmpInColumn,
+ // avoiding the 1-frame-stale col.Bounds().W lag during horizontal side-panel

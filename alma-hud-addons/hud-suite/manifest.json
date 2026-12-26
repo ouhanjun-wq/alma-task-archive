@@ -1,0 +1,127 @@
+{
+  "id": "hud-suite",
+  "name": "Alma × HUD 三合一工作台",
+  "version": "3.4.0-rc.2",
+  "description": "Alma × HUD 统一工作台 v3.4 候选版 · 目标工作簿、军团、原版 HUD 会话瘦身内置、非模板动态协同思维流、完成态着色时间树、自动额度选模后台调度、Alma 去重共享上下文与用量大屏",
+  "author": {
+    "name": "Alma HUD Trinity"
+  },
+  "main": "main.ts",
+  "engines": {
+    "alma": ">=0.1.0"
+  },
+  "type": ["ui", "tool"],
+  "permissions": [
+    "tools:register",
+    "chat:read",
+    "notifications",
+    "filesystem:read",
+    "process:spawn",
+    "network:localhost",
+    "clipboard:write",
+    "ui:webview"
+  ],
+  "activationEvents": ["onStartup"],
+  "contributes": {
+    "tools": [
+      {
+        "id": "hud_quotas",
+        "name": "HUD 实时额度",
+        "description": "读取 5 组模型额度、余额、配速状态与汇总 Token"
+      },
+      {
+        "id": "hud_live_flow",
+        "name": "HUD 协同思维流",
+        "description": "读取实时或指定协作任务的节点拓扑、状态与速率"
+      },
+      {
+        "id": "hud_search_sessions",
+        "name": "HUD 搜索会话",
+        "description": "按关键词/来源检索本机 HUD 会话记录"
+      },
+      {
+        "id": "hud_task_group",
+        "name": "HUD 协作任务群",
+        "description": "读取协作任务群清单或指定任务群摘要与回执"
+      },
+      {
+        "id": "hud_desktop_status",
+        "name": "桌面通道状态",
+        "description": "只读检测桌面版 Claude / Gemini 后台状态与 Computer Use 权限"
+      },
+      {
+        "id": "hud_desktop_relay",
+        "name": "桌面 Claude/Gemini 接力",
+        "description": "复现 Codex 标准在后台向独立新对话派单并写回 HUD 群聊"
+      },
+      {
+        "id": "hud_model_router",
+        "name": "后台模型自动路由",
+        "description": "检测本机可用 CLI 与实时额度，自动选择最合适的非极紧模型通道"
+      },
+      {
+        "id": "hud_auto_dispatch",
+        "name": "后台自动派单编排",
+        "description": "根据实时额度自动选模，在后台执行单路或 1→N 并行扇出并实时更新思维流"
+      },
+      {
+        "id": "hud_shared_context",
+        "name": "Alma 去重共享上下文",
+        "description": "返回已与 Alma 原生记忆和活跃会话去重合并后的任务共享上下文"
+      }
+    ],
+    "commands": [
+      {
+        "id": "togglePanel",
+        "title": "打开 / 收起 HUD 协同工作台"
+      },
+      {
+        "id": "openWideConsole",
+        "title": "在独立大窗打开实时控制台"
+      },
+      {
+        "id": "refreshNow",
+        "title": "立即同步 Agent HUD 与会话记录"
+      },
+      {
+        "id": "showQuotas",
+        "title": "查看 5 组实时额度与速率"
+      }
+    ],
+    "configuration": {
+      "title": "Alma × HUD 三合一工作台",
+      "properties": {
+        "hudSuite.palette": {
+          "type": "string",
+          "enum": ["linen", "mist", "tide", "silver"],
+          "default": "linen",
+          "description": "默认阅读底色（米黄纸张 / 月白 / 青瓷 / 银灰）"
+        },
+        "hudSuite.theme": {
+          "type": "string",
+          "enum": ["auto", "light", "dark"],
+          "default": "auto",
+          "description": "明暗外观（跟随系统 / 浅色 / 深色）"
+        },
+        "hudSuite.motion": {
+          "type": "string",
+          "enum": ["auto", "on", "off"],
+          "default": "auto",
+          "description": "动效策略（auto: 接电增强且遵循系统减弱动态；on: 强制增强；off: 静态降级）"
+        },
+        "hudSuite.pollMs": {
+          "type": "number",
+          "default": 4000,
+          "minimum": 2000,
+          "maximum": 60000,
+          "description": "实时状态兜底采样间隔（毫秒）"
+        },
+        "hudSuite.maskEmails": {
+          "type": "boolean",
+          "default": true,
+          "description": "在界面、接口与日志中隐藏个人邮箱与账号标识"
+        }
+      }
+    }
+  }
+}

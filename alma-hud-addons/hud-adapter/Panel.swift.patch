@@ -1,0 +1,34 @@
+--- a/Panel.swift
++++ b/Panel.swift
+@@ -145,5 +145,5 @@
+             self.web.evaluateJavaScript("window.hudSignal?.()")
+         }
+-        window.orderFrontRegardless()
++        if !test { window.orderFrontRegardless() }
+         let t=Timer.scheduledTimer(timeInterval:9,target:self,selector:#selector(poll),userInfo:nil,repeats:true)
+         t.tolerance=1.5;timer=t
+@@ -208,5 +208,5 @@
+             let p=Process(),pipe=Pipe()
+             p.executableURL=URL(fileURLWithPath:"/usr/bin/python3")
+-            p.arguments=["-IB",Bundle.main.resourceURL!.appendingPathComponent("mini.py").path,key]
++            p.arguments=["-IB",Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("hudchat_full.py").path,key]
+             p.standardOutput=pipe;p.standardError=FileHandle.nullDevice
+             var bytes=Data()
+@@ -260,7 +260,8 @@
+     }
+     func openFull(_ stamp:Int64){
+-        guard !test,!covered,let u=URL(string:"hudchat://message/"+pin+"/"+String(stamp)) else{return}
+-        let main=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/HUD 会话.app")
+-        NSWorkspace.shared.open([u],withApplicationAt:main,configuration:NSWorkspace.OpenConfiguration())
++        guard !test,!covered else{return}
++        if let d=try? JSONSerialization.data(withJSONObject:["id":pin,"at":stamp]),let line=String(data:d,encoding:.utf8){
++            print(line);fflush(stdout)
++        }
+     }
+     @objc func showDetails(){web.evaluateJavaScript("document.getElementById('full').click()")}
+@@ -343,4 +344,5 @@
+         app.setActivationPolicy(d.test ? .prohibited:.accessory)
+         app.delegate=d
++        if !d.test {DispatchQueue.global().async{while readLine() != nil {} ;exit(0)}}
+         withExtendedLifetime(d){app.run()}
+     }

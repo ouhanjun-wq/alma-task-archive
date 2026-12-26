@@ -1,0 +1,10 @@
+diff --git a/server-go/internal/threads/localhub.go b/server-go/internal/threads/localhub.go
+--- a/server-go/internal/threads/localhub.go
++++ b/server-go/internal/threads/localhub.go
+@@ -373,5 +373,5 @@ func (s *Service) attach(st *clientState, id, why string) {
+ 	st.nodeSnap.Store(true)
+ 	st.nodeKnows.Store(true)
+-	if err := s.toNode(st.c, envelope{Op: "open", ClientID: id, Phone: &phone}); err != nil {
++	if err := s.toNode(st.c, envelope{Op: "open", ClientID: id, Phone: &phone, LocalComposer: localComposerPeer(st.c.Request, phone)}); err != nil {
+ 		fail("open", err)
+ 		return

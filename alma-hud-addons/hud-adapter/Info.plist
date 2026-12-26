@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>local.alma.hud-suite.reader</string>
+<key>CFBundleName</key><string>Alma 小窗阅读</string>
+<key>CFBundleDisplayName</key><string>Alma 小窗阅读</string>
+<key>CFBundleExecutable</key><string>HUDInbox</string>
+<key>CFBundleIconFile</key><string>HUDMini</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.9.1</string>
+<key>CFBundleVersion</key><string>12</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSUIElement</key><true/>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSSupportsAutomaticTermination</key><false/>
+</dict></plist>

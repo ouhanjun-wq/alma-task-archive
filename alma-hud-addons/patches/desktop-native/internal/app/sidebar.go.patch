@@ -1,0 +1,21 @@
+diff --git a/desktop-native/internal/app/sidebar.go b/desktop-native/internal/app/sidebar.go
+--- a/desktop-native/internal/app/sidebar.go
++++ b/desktop-native/internal/app/sidebar.go
+@@ -49,4 +49,5 @@ func (a *App) sidebar(c *ui.Context, p *theme.Palette, op float32) {
+ 			a.rcHostBar(c, p, 0) // whose chat: this computer or another (rc_host.go)
+ 			a.hdsToggle(c, p, 0) // Alma/Herdr (hds_toggle.go)
++			a.hudSidebarEntry(c, p)
+ 		}
+ 		a.threadListView(c, p, collapsed)
+@@ -456,6 +457,10 @@ func (a *App) threadRow(c *ui.Context, p *theme.Palette, t *api.Thread, collapse
+ 				// Grow's 0, so a narrow row shortens the project tag before
+ 				// the title.
++				titleSize := float32(mgText)
++				if a.folio() {
++					titleSize = 13.5
++				}
+ 				tt := ui.Text(c, m1TitleText(c, id, title)).Grow(1).MinWidth(0).TextAlign(ui.Start).MaxLines(1).Ellipsis("…").
+-					FontSize(mgText).LineHeight(lhSm).FontWeight(sbRowWeight(active || sideActive)).TextColor(fg)
++					FontSize(titleSize).LineHeight(lhSm).FontWeight(sbRowWeight(active || sideActive)).TextColor(fg)
+ 				if w, _ := c.MeasureText(0, ui.Span{Text: title, Size: mgText, Weight: sbRowWeight(active || sideActive)}); w > 0 {
+ 					tt.Basis(w)

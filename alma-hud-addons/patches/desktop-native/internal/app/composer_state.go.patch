@@ -1,0 +1,72 @@
+diff --git a/desktop-native/internal/app/composer_state.go b/desktop-native/internal/app/composer_state.go
+--- a/desktop-native/internal/app/composer_state.go
++++ b/desktop-native/internal/app/composer_state.go
+@@ -4,4 +4,5 @@ import (
+ 	"context"
+ 	"encoding/json"
++	"net/url"
+ 	"os"
+ 	"path/filepath"
+@@ -934,4 +935,15 @@ func (a *App) cmpCanSubmit(key, text string) bool {
+ // the model answers, a new thread from home, else a turn.
+ func (a *App) cmpSubmit(key, text string) bool {
++	return a.cmpSubmitFromEditor(key, text, false)
++}
++
++func (a *App) cmpSubmitFromEditor(key, text string, editorSubmit bool) bool {
++	// Only a direct submit in the routed, existing native conversation can
++	// request the post-commit hook. Queues, tools and app workflows use cmpSubmit.
++	nativeText := ""
++	if editorSubmit && !webBuild && key != "" && key == a.current && (a.routed == "" || a.routed == key) &&
++		a.rc.parent == nil && !a.qwQuickChat() && ux34Of(key) == nil && !a.cmpIncognito(key) && a.cmpCommitLocalHost() {
++		nativeText = strings.TrimSpace(text)
++	}
+ 	if parentID, ok := ux34DraftParent(key); ok {
+ 		return a.ux34SubmitBlank(parentID, key, text) // ux34_side_chat.go
+@@ -1030,8 +1042,28 @@ func (a *App) cmpSubmit(key, text string) bool {
+ 		return true
+ 	}
+-	a.cmpSend(key, "generate_response", text, atts, nil)
++	// Any reference, quote, appshot, action or other transformation that
++	// changes the text marks the send ineligible. The host checks its wire
++	// shape and the saved row independently.
++	plain := nativeText != "" && strings.TrimSpace(text) == nativeText && len(atts) == 0 &&
++		a.botDMFor(key) == nil
++	a.cmpSendWithCommitIntent(key, "generate_response", text, atts, nil, plain)
+ 	return true
+ }
+ 
++func (a *App) cmpCommitLocalHost() bool {
++	if a.client == nil {
++		return false
++	}
++	u, err := url.Parse(a.client.Base)
++	if err != nil {
++		return false
++	}
++	switch u.Hostname() {
++	case "localhost", "127.0.0.1", "::1":
++		return u.Scheme == "http" || u.Scheme == "https"
++	}
++	return false
++}
++
+ // cmpFollowUpSteers reports whether a submit while a reply runs steers
+ // it rather than queueing: chat.followUpBehavior ("queue" by default) for
+@@ -1151,4 +1183,8 @@ func (a *App) cmpPayload(key string, parts []api.Part, meta map[string]any) map[
+ // the socket write fails, after the bubble is gone again, with why.
+ func (a *App) cmpSend(key, typ, text string, atts []*cmpAtt, onErr func(error)) {
++	a.cmpSendWithCommitIntent(key, typ, text, atts, onErr, false)
++}
++
++func (a *App) cmpSendWithCommitIntent(key, typ, text string, atts []*cmpAtt, onErr func(error), commitIntent bool) {
+ 	parts := cmpParts(text, atts)
+ 	if len(parts) == 0 {
+@@ -1182,4 +1218,7 @@ func (a *App) cmpSend(key, typ, text string, atts []*cmpAtt, onErr func(error))
+ 	ts.errDetailOpen = false
+ 	payload := a.cmpPayload(key, parts, meta)
++	if commitIntent {
++		payload["nativeComposerCommit"] = true
++	}
+ 	a.hbPayload(typ, payload) // hb_chip.go
+ 	sock := a.socket

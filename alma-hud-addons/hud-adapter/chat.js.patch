@@ -1,0 +1,37 @@
+--- a/chat.js
++++ b/chat.js
+@@ -46,5 +46,5 @@
+ const shortName=(m,s)=>readable(m).replace(/^Claude |^Gemini /,'').replace(/ (?:300K |1M )?(?:High|Low|Medium|Xhigh)$/i,'')||names[s]||'其他'
+ const peerRow=m=>rows.find(r=>r.id===m.peer)
+-const speaker=m=>current?.group&&(m.role==='user'||m.progress)?'':m.dispatch?m.to:(m.role==='user'?peerRow(m)?.model:m.model)
++const speaker=m=>m.sharedNote?(m.feedbackTo==='Codex'?'GPT-6.3 Astra':m.feedbackTo):current?.group&&(m.role==='user'||m.progress)?'':m.dispatch?m.to:(m.role==='user'?peerRow(m)?.model:m.model)
+ function goMode(next){
+  if(!$('#meter').hidden)panelState(false)
+@@ -211,4 +211,5 @@
+  let kind=brand(m.model,m.who),msg=put(p,'article','msg '+m.role+' av-'+kind);if(/fable|sonnet/i.test(m.model))msg.classList.add('fable');if(/carbon/i.test(m.model))msg.classList.add('carbon');if(/helium/i.test(m.model))msg.classList.add('helium')
+  msg.message=m
++ if(m.sharedNote)msg.classList.add('shared-comment')
+  msg.dataset.voice=modelTone(m.model,m.who)
+  if(m.role!=='user')msg.dataset.tool=m.who
+@@ -220,5 +221,6 @@
+  const source=localName(m.who,m.model)
+  let speakerName=put(meta,'b',m.model?'mod':'',m.model?readable(m.model):source)
+- if(m.model){speakerName.title=m.model;put(meta,'span','host',source)}
++ if(m.sharedNote){speakerName.textContent='我的批注 → '+shortName(m.feedbackTo);speakerName.title=m.feedbackTo}
++ else if(m.model){speakerName.title=m.model;put(meta,'span','host',source)}
+  if(m.event)msg.dataset.event=m.event
+  if(current.group&&window.roomTools){
+@@ -228,5 +230,5 @@
+      if(m.historical)put(meta,'span','turn-state','历史')
+      if(m.kindText||m.privateNote)put(meta,'span','turn-state',m.privateNote?'仅本机':m.kindText+(m.manual?' · 手标':''))
+-     const act=put(meta,'button','note-action',m.privateNote?'管理':'引用')
++     const act=put(meta,'button','note-action',m.sharedNote?'状态':m.privateNote?'管理':'引用')
+      act.title=m.privateNote?'管理本机批注':'引用回复或更正状态';act.onclick=()=>window.roomTools.reference(m)
+    }
+@@ -261,5 +263,5 @@
+  let cp=btn(meta,'Copy','复制消息',()=>{call('copy',m.body);icon(cp,'Check');setTimeout(()=>icon(cp,'Copy'),1300)})
+  let b=put(part,'div','bubble'),el=put(b,'div','prose')
+- if(m.role==='user'){el.textContent=m.body}
++ if(m.role==='user'||m.sharedNote){el.textContent=m.body}
+  else if(m.body.length>4500&&!expanded.has(m.uiKey)){
+    rich(el,m.body.slice(0,1800));el.pendingBody=m.body

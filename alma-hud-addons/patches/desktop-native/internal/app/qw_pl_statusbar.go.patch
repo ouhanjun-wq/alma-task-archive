@@ -1,0 +1,215 @@
+diff --git a/desktop-native/internal/app/qw_pl_statusbar.go b/desktop-native/internal/app/qw_pl_statusbar.go
+--- a/desktop-native/internal/app/qw_pl_statusbar.go
++++ b/desktop-native/internal/app/qw_pl_statusbar.go
+@@ -4,4 +4,6 @@ import (
+ 	"math"
+ 	"sort"
++	"strconv"
++	"strings"
+ 	"time"
+ 
+@@ -57,4 +59,16 @@ func qwPlSetStatusBar(items []qwPlStatusItem) {
+ 	})
+ 	qwPlItems = out
++	if hudOrbit != "" {
++		found := false
++		for _, it := range out {
++			if it.ID == "hud-suite:working" && strings.Contains(it.Tooltip, "\n") {
++				found = true
++			}
++		}
++		if !found {
++			hudOrbit = ""
++			hudOrbitPage = 0
++		}
++	}
+ }
+ 
+@@ -74,5 +88,5 @@ func (a *App) qwPlExecuteCommand(pluginID, command string) {
+ // conversation when that thread is not on screen or it names none. A
+ // toolbar button is about no thread, so every pane has it.
+-func (a *App) qwPlStatusBar(c *ui.Context, p *theme.Palette) {
++func (a *App) qwPlStatusBar(c *ui.Context, p *theme.Palette, tight, iconOnly bool) {
+ 	if len(qwPlItems) == 0 {
+ 		return
+@@ -88,4 +102,14 @@ func (a *App) qwPlStatusBar(c *ui.Context, p *theme.Palette) {
+ 	var shown []qwPlStatusItem
+ 	for _, it := range qwPlItems {
++		// Only the active pane's HUD meter is rendered in the toolbar slot.
++		if it.ID == "token-counter:token-counter" && it.PluginID == "token-counter" {
++			continue
++		}
++		if it.ID == "hud-suite:meter" && it.PluginID == "hud-suite" {
++			continue
++		}
++		if it.ID == "hud-suite:working" && it.ThreadID != "" && it.ThreadID != a.current {
++			continue
++		}
+ 		if it.Button || qwPlItemHere(it.ThreadID, a.current, routed, panes) {
+ 			shown = append(shown, it)
+@@ -99,4 +123,7 @@ func (a *App) qwPlStatusBar(c *ui.Context, p *theme.Palette) {
+ 			if it.Button {
+ 				b := ghostIcon{w: 29.3, radius: radiusMd, icon: iconSize, fg: p.MutedForeground}.build(c.Key(it.ID), p, plpSVG(it.Icon), it.Tooltip)
++				if tight {
++					b.Width(21)
++				}
+ 				if b.Clicked() {
+ 					a.qwPlExecuteCommand(it.PluginID, it.Command)
+@@ -104,4 +131,8 @@ func (a *App) qwPlStatusBar(c *ui.Context, p *theme.Palette) {
+ 				continue
+ 			}
++			if it.ID == "hud-suite:working" && it.PluginID == "hud-suite" {
++				a.hudWorkingBadge(c, p, it, iconOnly)
++				continue
++			}
+ 			a.qwPlStatusItem(c, p, it)
+ 		}
+@@ -160,4 +191,7 @@ func (a *App) qwPlStatusItem(c *ui.Context, p *theme.Palette, it qwPlStatusItem)
+ 		tx.TextColor(fadeColor(tx, "fg", fg, hoverDuration))
+ 	})
++	a.qwPlItemTip(c, p, it, span)
++}
++func (a *App) qwPlItemTip(c *ui.Context, p *theme.Palette, it qwPlStatusItem, span ui.Element) {
+ 	if it.Tooltip == "" {
+ 		return
+@@ -199,2 +233,140 @@ func (a *App) qwPlNotify(message, kind string, duration *time.Duration) {
+ 	}
+ }
++
++// The status item remains clickable on older clients. This renderer uses its
++// plain-text tooltip (one display name per line) for a compact agent fan.
++var hudOrbit string
++var hudOrbitPage int
++
++func hudAvatar(c *ui.Context, p *theme.Palette, name string, size float32) {
++	k := strings.ToLower(name)
++	brand := ""
++	switch {
++	case strings.Contains(k, "gpt"), strings.Contains(k, "astra"), strings.Contains(k, "codex"):
++		brand = "OpenAI"
++	case strings.Contains(k, "claude"), strings.Contains(k, "sonnet"):
++		brand = "Anthropic"
++	case strings.Contains(k, "gemini"), strings.Contains(k, "neon"), strings.Contains(k, "carbon"):
++		brand = "Gemini"
++	case strings.Contains(k, "deepseek"):
++		brand = "DeepSeek"
++	}
++	if brand != "" {
++		if logo := provBrand(brand); logo != nil {
++			ui.Icon(c, logo).Size(size, size).TextColor(p.Foreground)
++			return
++		}
++	}
++	name = strings.TrimSpace(name)
++	if name == "" {
++		name = "·"
++	}
++	ui.Text(c, string([]rune(name)[0])).FontSize(size * .85).FontWeight(600).TextColor(p.Foreground)
++}
++
++func (a *App) hudWorkingBadge(c *ui.Context, p *theme.Palette, it qwPlStatusItem, tight bool) {
++	names := strings.Split(it.Tooltip, "\n")
++	children := names[1:]
++	key := a.current + "|" + it.ID
++	if hudOrbit != "" && hudOrbit != key {
++		hudOrbit = ""
++	}
++	b := ui.Row(c.Key("hud-active")).AlignItems(ui.Center).Gap(4).Padding(3, 5).Radius(11).Background(p.Muted).Cursor(ui.CursorPointer)
++	if tight {
++		b.Gap(2).Padding(3, 2)
++	}
++	b.Children(func() {
++		ui.Box(c).Size(5, 5).Radius(3).Background(ui.RGB(46, 159, 124))
++		hudAvatar(c, p, names[0], 12)
++		if tight {
++			b.Label(it.Text)
++			return
++		}
++		ui.Text(c, it.Text).MaxWidth(94).MaxLines(1).Ellipsis("…").FontSize(10.5).TextColor(p.Foreground)
++	})
++	if b.Clicked() {
++		if len(children) == 0 {
++			a.qwPlExecuteCommand(it.PluginID, it.Command)
++			return
++		}
++		if hudOrbit == key {
++			hudOrbit = ""
++		} else {
++			hudOrbit = key
++			hudOrbitPage = 0
++		}
++	}
++	if hudOrbit != key || len(children) == 0 {
++		return
++	}
++	const batch = 5
++	pages := (len(children) + batch - 1) / batch
++	hudOrbitPage %= pages
++	start := hudOrbitPage * batch
++	group := children[start:min(start+batch, len(children))]
++	ui.Overlay(c, func() {
++		panel := tipShadow(ui.Box(c.Key("hud-orbit")).AttachTo(b, ui.AnchorTop, ui.AnchorBottom).Margin(0, 0, 7, 0).
++			Size(266, 138).Radius(20).Background(p.Popover).Border(1, p.Border), p)
++		panel.Children(func() {
++			for i, name := range group {
++				pos := .5
++				if len(group) > 1 {
++					pos = float64(i) / float64(len(group)-1)
++				}
++				angle := math.Pi * (.07 + .86*pos)
++				x := float32(103 - 99*math.Cos(angle))
++				y := float32(83 - 74*math.Sin(angle))
++				ui.Column(c.Key("hud-agent-" + strconv.Itoa(i))).Absolute().Left(x).Top(y).Width(60).AlignItems(ui.Center).Gap(3).Children(func() {
++					ui.Row(c).Size(24, 24).AlignItems(ui.Center).Justify(ui.Center).Radius(12).Background(p.Muted).Children(func() { hudAvatar(c, p, name, 14) })
++					label := strings.NewReplacer("Gemini Neon", "Neon", "Gemini Carbon", "Carbon", "Claude Sonnet", "Sonnet", "GPT-6.3 Astra", "Astra").Replace(name)
++					ui.Text(c, label).MaxLines(1).MaxWidth(59).Ellipsis("…").FontSize(10).TextColor(p.PopoverForeground)
++				})
++			}
++			closeBtn := ui.Row(c.Key("hud-center")).Absolute().Left(84).Top(85).Width(98).AlignItems(ui.Center).Justify(ui.Center).Gap(4).Cursor(ui.CursorPointer)
++			closeBtn.Children(func() {
++				hudAvatar(c, p, names[0], 13)
++				ui.Text(c, names[0]).FontSize(10.5).MaxLines(1).MaxWidth(78).Ellipsis("…").TextColor(p.PopoverForeground)
++			})
++			if closeBtn.Clicked() {
++				hudOrbit = ""
++			}
++			label := "收起"
++			if pages > 1 {
++				label = strconv.Itoa(hudOrbitPage+1) + " / " + strconv.Itoa(pages) + "  ›"
++			}
++			next := ui.Text(c.Key("hud-next"), label).Absolute().Top(110).Left(115).FontSize(10).TextColor(p.MutedForeground).Cursor(ui.CursorPointer)
++			if next.Clicked() {
++				if pages > 1 {
++					hudOrbitPage = (hudOrbitPage + 1) % pages
++				} else {
++					hudOrbit = ""
++				}
++			}
++		})
++	})
++}
++
++// Keep the original figures and qualifiers intact even when the toolbar
++// only has room for two baselines within its existing 29.3-point height.
++func (a *App) hudToolbarMeter(c *ui.Context, p *theme.Palette, it qwPlStatusItem, barW float32) {
++	recordUsage()
++	slot := ui.Column(c.Key("hud-toolbar-meter")).Shrink(0).Justify(ui.Center).AlignItems(ui.End).Label(it.Text)
++	if it.Command == "hud-suite.showMeter" {
++		slot.Cursor(ui.CursorPointer)
++		if slot.Clicked() {
++			a.qwPlExecuteCommand(it.PluginID, it.Command)
++		}
++	}
++	slot.Children(func() {
++		amount, speed, split := strings.Cut(it.Text, " · ")
++		width, _ := c.MeasureText(0, ui.Span{Text: it.Text, Size: 11.5})
++		if split && barW < width+415 {
++			for _, line := range []string{amount, speed} {
++				ui.Text(c, line).FontSize(10.5).LineHeight(1.22).TextColor(p.Foreground.Alpha(0.76)).NoWrap()
++			}
++		} else {
++			ui.Text(c, it.Text).FontSize(11.5).LineHeight(1.5).TextColor(p.Foreground.Alpha(0.76)).NoWrap()
++		}
++	})
++	a.qwPlItemTip(c, p, it, slot)
++}

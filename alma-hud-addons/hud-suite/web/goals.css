@@ -1,0 +1,116 @@
+/* 任务目标 · 全部规则限于面板，配色继承 HUD 的纸墨主题。 */
+.hg-panel {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+  padding: clamp(10px, 2.5%, 22px);
+  font: 13px/1.55 var(--ui-font, sans-serif);
+  color: var(--text);
+  background: var(--bg);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.hg-panel *, .hg-panel *::before, .hg-panel *::after { box-sizing: border-box; min-width: 0; }
+.hg-panel :is(h2, h3, p) { margin: 0; }
+.hg-panel h2 { font-size: 17px; line-height: 1.35; font-weight: 650; }
+.hg-panel h3 { font-size: 13px; font-weight: 650; }
+.hg-panel :is(.hg-meta, .hg-body, .hg-tree, .hg-detail, .hg-field) { display: grid; gap: 9px; align-content: start; }
+.hg-panel .hg-meta { gap: 4px; margin-top: 3px; }
+.hg-panel .hg-body { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.hg-panel .hg-line { display: flex; flex-wrap: wrap; gap: 6px 9px; align-items: center; }
+.hg-panel :is(.hg-tree, .hg-meta) > .hg-line button { margin-inline-start: auto; }
+.hg-panel .hg-note, .hg-panel .hg-version { color: var(--mute); font-size: 12px; }
+.hg-panel :is(.hg-notice, .hg-error):not(:empty) { margin-top: 10px; }
+.hg-panel .hg-notice { color: var(--second); }
+.hg-panel .hg-error { color: var(--crit); }
+.hg-panel .hg-error button { margin-inline-start: 6px; }
+.hg-panel :is(button, input, textarea) { color: inherit; font: inherit; max-width: 100%; }
+.hg-panel button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 11px;
+  min-height: 32px;
+  background: var(--pill);
+  cursor: pointer;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.hg-panel button:enabled:hover { background: var(--hover); }
+.hg-panel button:disabled { color: var(--mute); background: var(--wash); cursor: not-allowed; }
+.hg-panel button.hg-primary { background: var(--text); color: var(--on-ink); border-color: var(--text); font-weight: 600; }
+.hg-panel button.hg-primary:enabled:hover { background: var(--second); }
+.hg-panel :is(button, input, textarea, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hg-panel .hg-layout { display: grid; gap: 14px; align-items: start; }
+.hg-panel .hg-tree { gap: 5px; }
+.hg-panel .hg-tree > .hg-line:not(:first-child) { margin-top: 7px; border-top: 1px solid var(--line); padding-top: 8px; }
+.hg-panel button.hg-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 7px;
+  align-items: baseline;
+  border-radius: 9px;
+  border-color: transparent;
+  padding: 7px 8px;
+  background: transparent;
+  text-align: start;
+  width: 100%;
+}
+.hg-panel button.hg-row[aria-pressed=true] { background: var(--paper); border-color: var(--accent); }
+.hg-panel .hg-label { flex: 1 1 7em; }
+.hg-panel :is(.hg-open, .hg-done, .hg-review) { font-size: 12px; font-weight: 550; }
+.hg-panel .hg-open { color: var(--mute); }
+.hg-panel .hg-done { color: var(--done); }
+.hg-panel .hg-review { color: var(--warn); }
+.hg-panel .hg-version { font-family: var(--mono-font); }
+.hg-panel .hg-detail {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--paper);
+  padding: 12px;
+  box-shadow: 0 3px 10px var(--shadow);
+}
+.hg-panel :is(.hg-copy, .hg-before, .hg-after) { white-space: pre-wrap; }
+.hg-panel .hg-field { gap: 5px; font-weight: 550; }
+.hg-panel .hg-field :is(input, textarea) {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  font-weight: 400;
+  padding: 8px 10px;
+  resize: vertical;
+}
+.hg-panel .hg-deps { margin: 0; border: 1px solid var(--line); border-radius: 9px; padding: 6px 10px; }
+.hg-panel .hg-deps label { display: flex; align-items: baseline; gap: 6px; padding: 5px 0; cursor: pointer; }
+.hg-panel .hg-deps input { flex: none; margin: 0; accent-color: var(--accent); }
+.hg-panel .hg-reply, .hg-panel .hg-revision { padding-block: 9px; border-top: 1px solid var(--line); }
+.hg-panel .hg-revision summary { cursor: pointer; padding: 4px 0; font-weight: 600; }
+.hg-panel .hg-revision > :not(summary), .hg-panel .hg-reply > p + p { margin-top: 5px; }
+.hg-panel .hg-revision strong { display: block; padding-top: 6px; }
+.hg-panel :is(.hg-before, .hg-after) { padding: 6px 9px; border-inline-start: 3px solid var(--line); background: var(--wash); }
+.hg-panel .hg-after { background: var(--done-soft); border-color: var(--done-border); }
+@container (min-width: 580px) {
+  .hg-panel .hg-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+}
+@container (max-width: 300px) {
+  .hg-panel .hg-label { flex-basis: 100%; }
+  .hg-panel .hg-detail { padding: 9px; }
+}
+
+.hg-panel .hg-step { padding: 8px 10px; background: var(--wash); color: var(--second); border-inline-start: 3px solid var(--accent); }
+.hg-panel .hg-weight { display: flex; flex: 1 0 100%; gap: 6px; flex-wrap: wrap; align-items: baseline; color: var(--mute); font-size: 12px; }
+.hg-panel .hg-pct { color: var(--accent); font: 600 12px var(--mono-font); }
+.hg-panel select { padding: 7px; width: 100%; background: var(--paper); color: inherit; font: inherit; border: 1px solid var(--line); border-radius: 9px; }
+.hg-panel select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hg-panel .hg-line > button { max-width: 100%; }
+.hg-panel .hg-tree > .hg-line { justify-content: space-between; }
+.hg-panel .hg-detail > button { justify-self: start; }
+.hg-panel .hg-reply + .hg-reply { padding-top: 6px; }
+@container (min-width: 580px) {
+  .hg-panel .hg-detail { position: sticky; top: 5px; }
+}

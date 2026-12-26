@@ -1,0 +1,53 @@
+diff --git a/electron/plugins/context.ts b/electron/plugins/context.ts
+--- a/electron/plugins/context.ts
++++ b/electron/plugins/context.ts
+@@ -7,5 +7,5 @@ import { z } from 'zod';
+ import type { Disposable, PluginInfo, PluginPermission } from './types';
+ import type { ToolResultSafetyMode } from '../tools/toolResultCleaner';
+-import { pluginHooks, type HookName, type HookHandler } from './hooks';
++import { HUD_USER_COMMIT_HOOK, HUD_USER_COMMIT_PLUGIN, pluginHooks, type HookName, type HookHandler, type HookOptions } from './hooks';
+ import { themeManager, type PluginTheme, type PluginThemeColors, type PluginThemeInfo } from './themeManager';
+ import { type PluginPanel, type PluginPanelOptions, pluginPanelManager } from './panelManager';
+@@ -1076,6 +1076,6 @@ export interface PluginContext {
+     // Event system (hooks)
+     readonly events: {
+-        on<T extends HookName>(hookName: T, handler: HookHandler<T>, options?: { priority?: number }): Disposable;
+-        once<T extends HookName>(hookName: T, handler: HookHandler<T>): Disposable;
++        on<T extends HookName>(hookName: T, handler: HookHandler<T>, options?: HookOptions): Disposable;
++        once<T extends HookName>(hookName: T, handler: HookHandler<T>, options?: HookOptions): Disposable;
+     };
+ 
+@@ -1285,4 +1285,12 @@ export function createPluginSecretStorage(basePath: string, pluginId: string, sa
+ export function createPluginContext(options: PluginContextOptions): PluginContext {
+     const { plugin, checkPermission, getSettings, saveSettings } = options;
++    const checkCommitSubscription = (name: HookName, options?: HookOptions) => {
++        if (name !== HUD_USER_COMMIT_HOOK) return;
++        if (plugin.id !== HUD_USER_COMMIT_PLUGIN || !checkPermission('chat:read') || !options?.threadId?.trim()) {
++            throw new Error('HUD message intake requires a conversation and existing chat read permission');
++        }
++        // The Go idle path must leave this subscribed plugin's turns to Node.
++        markPluginLive(plugin.id, 'hook');
++    };
+ 
+     const pluginStoragePath = path.join(app.getPath('userData'), 'plugin-storage', plugin.id);
+@@ -1432,15 +1440,17 @@ export function createPluginContext(options: PluginContextOptions): PluginContex
+ 
+         events: {
+-            on<T extends HookName>(hookName: T, handler: HookHandler<T>, opts?: { priority?: number }): Disposable {
++            on<T extends HookName>(hookName: T, handler: HookHandler<T>, opts?: HookOptions): Disposable {
++                checkCommitSubscription(hookName, opts);
+                 const disposable = pluginHooks.register(plugin.id, hookName, handler, opts);
+                 eventListeners.push(disposable);
+                 return disposable;
+             },
+-            once<T extends HookName>(hookName: T, handler: HookHandler<T>): Disposable {
++            once<T extends HookName>(hookName: T, handler: HookHandler<T>, options?: HookOptions): Disposable {
++                checkCommitSubscription(hookName, options);
+                 const wrapper: HookHandler<T> = async (input, output) => {
+                     disposable.dispose();
+                     return handler(input, output);
+                 };
+-                const disposable = pluginHooks.register(plugin.id, hookName, wrapper);
++                const disposable = pluginHooks.register(plugin.id, hookName, wrapper, options);
+                 eventListeners.push(disposable);
+                 return disposable;

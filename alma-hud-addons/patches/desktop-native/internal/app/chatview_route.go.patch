@@ -1,0 +1,39 @@
+diff --git a/desktop-native/internal/app/chatview_route.go b/desktop-native/internal/app/chatview_route.go
+--- a/desktop-native/internal/app/chatview_route.go
++++ b/desktop-native/internal/app/chatview_route.go
+@@ -20,4 +20,6 @@ type cvState struct {
+ 	page string
+ 
++	composerFocus, hudReturnFocus, hudResumeFocus cvComposerFocus
++
+ 	backTip, fwdTip, incogTip, outTip cvTip
+ 
+@@ -76,6 +78,28 @@ func (a *App) cvRoute() string {
+ }
+ 
++// cvComposerFocus remembers the main thread's focused text input, including
++// selection direction. An unfocused return still names the original thread.
++type cvComposerFocus struct {
++	thread        string
++	anchor, caret int
++	focused       bool
++}
++
+ // cvEnter shows a route without recording history.
+ func (a *App) cvEnter(route string) {
++	a.cv.hudResumeFocus = cvComposerFocus{}
++	switch from := a.cvRoute(); {
++	case route == hudRoute && from != hudRoute:
++		a.cv.hudReturnFocus = cvComposerFocus{thread: from}
++		if a.cv.composerFocus.thread == from {
++			a.cv.hudReturnFocus = a.cv.composerFocus
++		}
++	case from == hudRoute && route != hudRoute:
++		if a.cv.hudReturnFocus.thread == route {
++			a.cv.hudResumeFocus = a.cv.hudReturnFocus
++		}
++		a.cv.hudReturnFocus = cvComposerFocus{}
++	}
++	a.cv.composerFocus = cvComposerFocus{}
+ 	a.cvTeamRoute(route) // chatview_team.go: open/close the /ws/team socket
+ 	if strings.HasPrefix(route, "/") {

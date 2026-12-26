@@ -1,0 +1,9 @@
+diff --git a/electron/plugins/isolation.ts b/electron/plugins/isolation.ts
+--- a/electron/plugins/isolation.ts
++++ b/electron/plugins/isolation.ts
+@@ -15,4 +15,5 @@ import type { HookName } from './hooks';
+ export const CONVERSATION_HOOKS: ReadonlySet<HookName> = new Set<HookName>([
+     'chat.message.willSend',
++    'chat.message.didCommitUser',
+     'chat.message.didReceive',
+     'chat.subagent.didComplete',

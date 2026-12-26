@@ -1,0 +1,28 @@
+diff --git a/desktop-native/internal/app/ccw_chatwidth.go b/desktop-native/internal/app/ccw_chatwidth.go
+--- a/desktop-native/internal/app/ccw_chatwidth.go
++++ b/desktop-native/internal/app/ccw_chatwidth.go
+@@ -37,4 +37,24 @@ func (a *App) ccwMaxW() float32 {
+ }
+ 
++// ccwMainMaxW keeps roughly 720 points of prose after the main chat's
++// row and reply padding. Other chat surfaces keep their existing widths.
++func (a *App) ccwMainMaxW() float32 {
++	w := a.ccwMaxW()
++	if w == ccwWidths[ccwDefault] {
++		return 805
++	}
++	return w
++}
++
++// ccwRowInsets gives the text more room as the pane narrows. The timeline
++// keeps its own clearance outside the rows.
++func ccwRowInsets(w float32) (left, right float32) {
++	if w <= 0 {
++		return 19.5, 39
++	}
++	f := min(max((w-460)/260, 0), 1)
++	return 12 + 7.5*f, 16 + 23*f
++}
++
+ // ccwExtra is what to add to a pane of width w's left and right padding
+ // (l and r, the rail's clearance among them) so that its content is a

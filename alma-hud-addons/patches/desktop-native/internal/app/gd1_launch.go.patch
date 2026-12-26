@@ -1,0 +1,11 @@
+diff --git a/desktop-native/internal/app/gd1_launch.go b/desktop-native/internal/app/gd1_launch.go
+--- a/desktop-native/internal/app/gd1_launch.go
++++ b/desktop-native/internal/app/gd1_launch.go
+@@ -409,5 +409,6 @@ func (a *App) gd1ShowLocal() {
+ 			return
+ 		}
+-		if a.updRestoreIsSilentLaunch() {
++		if os.Getenv("ALMA_F521_INACTIVE") == "1" || a.updRestoreIsSilentLaunch() {
++			os.Unsetenv("ALMA_F521_INACTIVE")
+ 			a.menusShowWindowSilent()
+ 		} else {

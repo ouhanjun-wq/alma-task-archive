@@ -1,0 +1,94 @@
+diff --git a/desktop-native/internal/app/messages_row.go b/desktop-native/internal/app/messages_row.go
+--- a/desktop-native/internal/app/messages_row.go
++++ b/desktop-native/internal/app/messages_row.go
+@@ -10,4 +10,8 @@ import (
+ 	"encoding/json"
+ 	"fmt"
++	"github.com/egoist/mygo"
++	"github.com/egoist/mygo/ui"
++	"github.com/egoist/mygo/ui/markdown"
++	"github.com/egoist/mygo/ui/markdown/parser"
+ 	"log"
+ 	"runtime"
+@@ -16,8 +20,4 @@ import (
+ 	"sync"
+ 	"time"
+-	"github.com/egoist/mygo"
+-	"github.com/egoist/mygo/ui"
+-	"github.com/egoist/mygo/ui/markdown"
+-	"github.com/egoist/mygo/ui/markdown/parser"
+ 
+ 	"github.com/yetone/alma/desktop-native/internal/api"
+@@ -43,14 +43,17 @@ type msgUIState struct {
+ 	editThread, editID string // the user message the composer is editing
+ 
+-	mdDollar   bool   // chat.singleDollarTextMath, as the Options were built
+-	mdClassic  bool   // ui.replyStyle classic, as the Options were built
+-	mdStrong   string // ui.strongColor, as the Options were built (msg_strong_color.go)
+-	mdCodeFont string // ui.codeFontFamily, as the Options were built (settings_ui_apply.go)
+-	mdDark  bool
+-	mdReady bool
+-	think   markdown.Options // the thinking body: text-sm, muted
+-	code    markdown.Options // a bare highlighted block (tool args/results)
+-	summary markdown.Options // the compaction summary: prose-xs
+-	prose   markdown.Options // the assistant's text: .alma-prose
++	mdDollar              bool // chat.singleDollarTextMath, as the Options were built
++	mdFolio               bool
++	folioNarrow, mdNarrow bool
++	mdFace                string
++	mdClassic             bool   // ui.replyStyle classic, as the Options were built
++	mdStrong              string // ui.strongColor, as the Options were built (msg_strong_color.go)
++	mdCodeFont            string // ui.codeFontFamily, as the Options were built (settings_ui_apply.go)
++	mdDark                bool
++	mdReady               bool
++	think                 markdown.Options // the thinking body: text-sm, muted
++	code                  markdown.Options // a bare highlighted block (tool args/results)
++	summary               markdown.Options // the compaction summary: prose-xs
++	prose                 markdown.Options // the assistant's text: .alma-prose
+ 
+ 	media    msgMedia // images: fetched pictures and the lightbox
+@@ -76,4 +79,8 @@ func (a *App) msgState() *msgUIState {
+ func (a *App) msgMarkdown(p *theme.Palette) *msgUIState {
+ 	s := a.msgState()
++	if s.mdReady && s.mdFolio != a.folio() {
++		a.md.Theme = nil
++		s.mdReady = false
++	}
+ 	a.applyMarkdownTheme(p)
+ 	dollar := truthy(a.settingAt("chat.singleDollarTextMath"))
+@@ -84,5 +91,6 @@ func (a *App) msgMarkdown(p *theme.Palette) *msgUIState {
+ 	strong, _ := a.polSetting("ui", "strongColor").(string)
+ 	codeFont := a.uiCodeFont()
+-	if s.mdReady && s.mdDark == p.Dark && s.mdDollar == dollar && s.mdClassic == classic && s.mdStrong == strong && s.mdCodeFont == codeFont {
++	face := uiSFontName(strSettingForFolio(a))
++	if s.mdReady && s.mdNarrow == s.folioNarrow && s.mdFace == face && s.mdFolio == a.folio() && s.mdDark == p.Dark && s.mdDollar == dollar && s.mdClassic == classic && s.mdStrong == strong && s.mdCodeFont == codeFont {
+ 		return s
+ 	}
+@@ -110,4 +118,9 @@ func (a *App) msgMarkdown(p *theme.Palette) *msgUIState {
+ 	pth := *a.md.Theme
+ 	msgProseTheme(&pth, p)
++	s.mdFolio = a.folio()
++	s.mdNarrow, s.mdFace = s.folioNarrow, face
++	if s.mdFolio {
++		a.folioProse(&pth, p)
++	}
+ 	if classic {
+ 		msgClassicTheme(&pth, a.md.Theme, p)
+@@ -287,5 +300,5 @@ func (a *App) msgRow(c *ui.Context, p *theme.Palette, ts *threadState, msgs []ap
+ 	}
+ 	a.botAuthorBadge(c, p, m, streaming, i == len(msgs)-1) // bots_chat.go: custom bot identity badge
+-	if end := ryChainEnd(msgs, i); end > i { // ry_retrychain.go: the attempts a retry resumed, as one reply
++	if end := ryChainEnd(msgs, i); end > i {               // ry_retrychain.go: the attempts a retry resumed, as one reply
+ 		a.msgAssistant(c, p, ts, ryMerged(msgs, i, end), cpInlineFor(msgs, i), streaming, hovered)
+ 		return
+@@ -481,5 +494,9 @@ func (a *App) msgAssistant(c *ui.Context, p *theme.Palette, ts *threadState, m *
+ 						break
+ 					}
+-					prose := ui.Column(c.Key(groupKey)).Padding(6.5, 0)
++					top := float32(6.5)
++					if s.mdFolio && gi == 0 {
++						top = 0
++					}
++					prose := ui.Column(c.Key(groupKey)).Padding(top, 0, 6.5, 0)
+ 					a.w5ProseW(c, prose.LayoutBounds()) // w5_media.go: images within text fit it
+ 					prose.Children(func() {

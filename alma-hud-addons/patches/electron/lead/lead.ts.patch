@@ -1,0 +1,407 @@
+diff --git a/electron/lead/lead.ts b/electron/lead/lead.ts
+--- a/electron/lead/lead.ts
++++ b/electron/lead/lead.ts
+@@ -52,4 +52,6 @@ export class LeadError extends Error {
+ export const LEAD_EFFORTS: readonly string[] = ['off', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent'];
+ 
++type SpawnPlan = { planOnly: true; agent: LeadAgent; model?: string; codexBudget: boolean };
++
+ /** Per-agent effort support and CLI launch flags for coding agents spawned via herdr (mirrors herdr/agent-models.ts LAUNCH). */
+ const HERDR_AGENT_EFFORTS: Readonly<Record<string, { efforts: readonly string[]; args: (effort: string) => string[] }>> = {
+@@ -85,5 +87,6 @@ export interface LeadMessage {
+ export interface LeadHost {
+     /** An Alma chat's title and project, or null when it is gone. */
+-    thread(threadId: string): { id: string; title: string; projectId: string | null; cwd: string | null; effort?: string | null } | null;
++    thread(threadId: string): { id: string; title: string; projectId: string | null; cwd: string | null; effort?: string | null; model?: string | null; private?: boolean; generating?: boolean; leadParentId?: string | null } | null;
++    leadModelPool?(model: string): boolean;
+     createThread(
+         title: string,
+@@ -98,5 +101,5 @@ export interface LeadHost {
+         threadId: string,
+         text: string,
+-        opts: { fromThreadId?: string; model?: string; reasoningEffort?: string }
++        opts: { fromThreadId?: string; model?: string; reasoningEffort?: string; leadExactModel?: boolean }
+     ): Promise<{ status: number; body: unknown }>;
+     /** run-status (threadFanout.ts): its state, last reply, and whether anything answered yet. */
+@@ -135,4 +138,5 @@ interface ChildRec {
+     archived: boolean;
+     isolated?: boolean;
++    budgetBinding?: string;
+     lastState: ChildState | '';
+     /** The state last handed to the lead ('' = armed: the next stop is told). */
+@@ -256,4 +260,49 @@ export class LeadService {
+     private syncedMarkerUrl = '';
+     private syncedMarkers = new Map<string, string>();
++    private budgetRef: string | null = null;
++    private pendingBatches = new Set<string>();
++
++    private budgetModel(model: string | undefined, ref: ParsedRef) {
++        if (!this.host.leadModelPool) return { model, codex: false };
++        model ??= ref.kind === 'alma' ? this.host.thread(ref.threadId)?.model ?? undefined : undefined;
++        if (!model) throw new LeadError(400, 'specify a provider-qualified --model; no stored model is available');
++        return { model, codex: this.host.leadModelPool(model) };
++    }
++
++    private reserveCodex(ref: string) {
++        if (this.budgetRef) throw new LeadError(409, `Codex subscription is busy (${this.budgetRef}); retain this request and retry`);
++        for (const lead of Object.values(this.store.leads)) {
++            for (const child of lead.children) {
++                const p = parseRef(child.ref);
++                let busy = false;
++                if (p?.kind === 'alma') {
++                    const t = this.host.thread(p.threadId);
++                    let codex = false;
++                    try { codex = !!t?.model && this.host.leadModelPool?.(t.model) === true; } catch { /* unclassified legacy child */ }
++                    if (codex) {
++                        const state = this.host.almaStatus(p.threadId)?.state;
++                        busy = t?.generating === true || !state || ['working', 'running', 'starting'].includes(state);
++                    }
++                } else if (p?.kind === 'herdr' && !p.computerId && child.agent === 'codex') {
++                    const state = this.snapPanes()?.get(p.pane)?.agent_status;
++                    const fresh = this.freshAt.get(child.ref);
++                    busy = state === 'working' || state === 'starting' || (fresh !== undefined && this.now() - fresh < FRESH_MS);
++                }
++                if (busy) throw new LeadError(409, `Codex subscription is busy (${child.ref}); retain this request and retry`);
++            }
++        }
++        this.budgetRef = ref;
++    }
++
++    private batchBinding(b: Record<string, unknown>, lead: string, project: string | null, model: string | undefined, isolated: boolean) {
++        if (!['taskKey', 'moduleKey', 'permissionScope', 'accountRef'].some(k => k in b)) return undefined;
++        const keys = [b.taskKey, b.moduleKey, b.permissionScope, b.accountRef];
++        if (isolated || !project || !model || !keys.every(k => typeof k === 'string' && /^[A-Za-z0-9_.:/-]{1,128}$/.test(k)))
++            throw new LeadError(400, 'batch requires an ordinary project thread and explicit taskKey, moduleKey, permissionScope and accountRef');
++        // Match Go's quoted tuple so an existing binding survives a host-mode switch.
++        const tuple = [lead, project, model, ...keys].map(k => JSON.stringify(k)).join('/');
++        return createHash('sha256').update(tuple).digest('hex');
++    }
++
+     private live = new Map<string, Live>();
+     /** When a herdr thread was last asked to start or given a message. */
+@@ -818,11 +867,12 @@ export class LeadService {
+     }
+ 
+-    async spawn(b: Record<string, unknown>): Promise<ChildView> {
++    async spawn(b: Record<string, unknown> & {planOnly:true}): Promise<SpawnPlan>;
++    async spawn(b: Record<string, unknown>): Promise<ChildView>;
++    async spawn(b: Record<string, unknown>): Promise<ChildView | SpawnPlan> {
+         const { ref: leadRef, p: leadP } = this.ref(b.lead, 'lead');
+         const title = typeof b.title === 'string' ? b.title.trim().slice(0, 200) : '';
+         const brief = typeof b.brief === 'string' ? b.brief.trim() : '';
+         if (!title) throw new LeadError(400, 'title required');
+-        if (!brief) throw new LeadError(400, 'brief required');
+-        const l = this.ensureLead(leadRef, leadP);
++        if (!brief && b.planOnly !== true) throw new LeadError(400, 'brief required');
+         const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+         const computer = await this.findComputer(b.computer);
+@@ -840,72 +890,93 @@ export class LeadService {
+         if (agent === 'alma' && computer) throw new LeadError(400, 'an Alma chat runs on this computer; --computer is for coding agents');
+         if (isolated && agent !== 'alma') throw new LeadError(400, '--isolated is only supported for Alma chats (--agent alma)');
+-        const n = l.children.reduce((m, x) => Math.max(m, x.n), 0) + 1;
+-        const text = childBrief({ leadTitle: this.info(l).title, leadRef, title, brief, n, isolated });
+-        const model = str(b.model);
+-        const { effort, herdrArgs: herdrEffortArgs } = resolveLeadEffort(agent, str(b.effort) ?? str(b.reasoningEffort));
+-        let ref: string;
+-        if (agent === 'alma') {
+-            const explicitProject = str(b.projectId);
+-            const projectId = isolated ? (explicitProject ?? null) : (explicitProject ?? leadDesc.projectId);
+-            // The lead chat's reasoning effort, unless --effort says otherwise
+-            // (children ran at the default medium under a high lead; Discord: theearlywinter).
+-            const childEffort = effort ?? (leadP.kind === 'alma' ? (this.host.thread(leadP.threadId)?.effort ?? undefined) : undefined);
+-            const preserveNoProject = isolated ? !projectId : leadP.kind === 'alma' && !explicitProject && leadDesc.projectId === null;
+-            const threadId = this.host.createThread(title, {
+-                projectId,
+-                ...(model ? { model } : {}),
+-                ...(childEffort ? { effort: childEffort } : {}),
+-                ...(leadP.kind === 'alma' ? { leadParentId: leadP.threadId } : {}),
+-                ...(preserveNoProject ? { preserveNoProject: true } : {}),
+-                ...(isolated ? { isolated: true } : {}),
+-            });
+-            ref = almaRef(threadId);
+-            const child = this.addChild(l, { ref, agent, computer: null, title, origin: 'spawn', brief, ...(isolated ? { isolated: true } : {}) });
+-            this.save();
+-            const r = await this.host.sendAlma(threadId, text, {
+-                ...(leadP.kind === 'alma' && !isolated ? { fromThreadId: leadP.threadId } : {}),
+-                ...(model ? { model } : {}),
+-                ...(childEffort ? { reasoningEffort: childEffort } : {}),
+-            });
+-            if (r.status >= 400) {
+-                const msg = (r.body as { error?: string })?.error ?? `HTTP ${r.status}`;
+-                this.live.set(ref, { state: 'error', lastReply: msg, updatedAt: this.now() });
+-                this.changed(leadRef);
+-                throw new LeadError(r.status, `the thread was made (${ref}) but its first turn did not start: ${msg}`);
++        const selected = agent === 'alma' ? this.budgetModel(str(b.model), leadP) : {model:str(b.model),codex:agent==='codex' && !computer};
++        const {model,codex} = selected;
++        const project = str(b.projectId) ?? (isolated ? null : leadDesc.projectId);
++        const binding = this.batchBinding(b, leadRef, project, model, isolated || agent !== 'alma' || leadP.kind !== 'alma');
++        if (binding && leadP.kind === 'alma') {
++            const parent = this.host.thread(leadP.threadId);
++            if (!parent || parent.private || parent.projectId !== project) throw new LeadError(409, 'batch requires the original ordinary parent project');
++        }
++        if (b.planOnly === true) return { planOnly: true, agent, model, codexBudget: codex };
++        if (binding && this.pendingBatches.has(binding)) throw new LeadError(409, 'batch creation is in flight (' + (this.budgetRef ?? leadRef) + '); retain the request and retry');
++        if (codex) this.reserveCodex(leadRef);
++        if (binding) this.pendingBatches.add(binding);
++        try {
++            const l = this.ensureLead(leadRef, leadP);
++            const existing = binding && l.children.find(c => c.budgetBinding === binding);
++            if (existing) throw new LeadError(409, `batch already has worker ${existing.ref}; use lead/send with the original task keys`);
++            const n = l.children.reduce((m, x) => Math.max(m, x.n), 0) + 1;
++            const text = childBrief({ leadTitle: this.info(l).title, leadRef, title, brief: brief ?? '', n, isolated });
++            const { effort, herdrArgs: herdrEffortArgs } = resolveLeadEffort(agent, str(b.effort) ?? str(b.reasoningEffort));
++            let ref: string;
++            if (agent === 'alma') {
++                const explicitProject = str(b.projectId);
++                const projectId = isolated ? (explicitProject ?? null) : (explicitProject ?? leadDesc.projectId);
++                // The lead chat's reasoning effort, unless --effort says otherwise
++                // (children ran at the default medium under a high lead; Discord: theearlywinter).
++                const childEffort = effort ?? (leadP.kind === 'alma' ? (this.host.thread(leadP.threadId)?.effort ?? undefined) : undefined);
++                const preserveNoProject = isolated ? !projectId : leadP.kind === 'alma' && !explicitProject && leadDesc.projectId === null;
++                const threadId = this.host.createThread(title, {
++                    projectId,
++                    ...(model ? { model } : {}),
++                    ...(childEffort ? { effort: childEffort } : {}),
++                    ...(leadP.kind === 'alma' ? { leadParentId: leadP.threadId } : {}),
++                    ...(preserveNoProject ? { preserveNoProject: true } : {}),
++                    ...(isolated ? { isolated: true } : {}),
++                });
++                ref = almaRef(threadId);
++                if (codex) this.budgetRef = ref;
++                const child = this.addChild(l, { ref, agent, computer: null, title, origin: 'spawn', brief: brief ?? '', ...(binding ? { budgetBinding: binding } : {}), ...(isolated ? { isolated: true } : {}) });
++                this.save();
++                const r = await this.host.sendAlma(threadId, text, {
++                    ...(leadP.kind === 'alma' && !isolated ? { fromThreadId: leadP.threadId } : {}),
++                    ...(model ? { model, leadExactModel: !!this.host.leadModelPool } : {}),
++                    ...(childEffort ? { reasoningEffort: childEffort } : {}),
++                });
++                if (r.status >= 400) {
++                    const msg = (r.body as { error?: string })?.error ?? `HTTP ${r.status}`;
++                    this.live.set(ref, { state: 'error', lastReply: msg, updatedAt: this.now() });
++                    this.changed(leadRef);
++                    throw new LeadError(r.status, `the thread was made (${ref}) but its first turn did not start: ${msg}`);
++                }
++                this.live.set(ref, { state: 'starting', lastReply: null, updatedAt: this.now() });
++                this.changed(leadRef, ref);
++                return this.view(child);
+             }
++            const fromCompId = leadP.kind === 'herdr' ? (leadP.computerId ?? null) : null;
++            const sameComputer = fromCompId === (computer?.id ?? null);
++            const where = cwd ?? (workspace ? undefined : sameComputer || !fromCompId ? (leadDesc.cwd ?? undefined) : undefined);
++            const newWorkspace = b.newWorkspace === true || b.new_workspace === true;
++            const mergedArgs = [...(model ? ['--model', model] : []), ...herdrEffortArgs];
++            const args = mergedArgs.length > 0 ? mergedArgs : undefined;
++            const pane = await this.startHerdr(
++                computer,
++                {
++                    text,
++                    agent,
++                    title,
++                    ...(where ? { cwd: where } : {}),
++                    ...(workspace ? { workspace } : {}),
++                    ...(sameComputer && leadDesc.workspaceId ? { caller_workspace: leadDesc.workspaceId } : {}),
++                    // Its lead's child in Herdr Core: the snapshot says whose it is, so a Mac viewing
++                    // this computer nests it too, without this computer's leads.json (bot@telestargate).
++                    ...(sameComputer && leadP.kind === 'herdr' ? { parent_pane: leadP.pane } : {}),
++                    ...(newWorkspace ? { new_workspace: true } : {}),
++                    ...(args ? { args } : {}),
++                },
++                !sameComputer
++            );
++            ref = herdrRef(pane, computer?.id);
++            if (codex) this.budgetRef = ref;
++            const child = this.addChild(l, { ref, agent, computer, title, origin: 'spawn', brief: brief ?? '' });
++            this.freshAt.set(ref, this.now());
+             this.live.set(ref, { state: 'starting', lastReply: null, updatedAt: this.now() });
++            this.save();
+             this.changed(leadRef, ref);
+             return this.view(child);
++        } finally {
++            if (binding) this.pendingBatches.delete(binding);
++            if (codex) this.budgetRef = null;
+         }
+-        const fromCompId = leadP.kind === 'herdr' ? (leadP.computerId ?? null) : null;
+-        const sameComputer = fromCompId === (computer?.id ?? null);
+-        const where = cwd ?? (workspace ? undefined : sameComputer || !fromCompId ? (leadDesc.cwd ?? undefined) : undefined);
+-        const newWorkspace = b.newWorkspace === true || b.new_workspace === true;
+-        const mergedArgs = [...(model ? ['--model', model] : []), ...herdrEffortArgs];
+-        const args = mergedArgs.length > 0 ? mergedArgs : undefined;
+-        const pane = await this.startHerdr(
+-            computer,
+-            {
+-                text,
+-                agent,
+-                title,
+-                ...(where ? { cwd: where } : {}),
+-                ...(workspace ? { workspace } : {}),
+-                ...(sameComputer && leadDesc.workspaceId ? { caller_workspace: leadDesc.workspaceId } : {}),
+-                // Its lead's child in Herdr Core: the snapshot says whose it is, so a Mac viewing
+-                // this computer nests it too, without this computer's leads.json (bot@telestargate).
+-                ...(sameComputer && leadP.kind === 'herdr' ? { parent_pane: leadP.pane } : {}),
+-                ...(newWorkspace ? { new_workspace: true } : {}),
+-                ...(args ? { args } : {}),
+-            },
+-            !sameComputer
+-        );
+-        ref = herdrRef(pane, computer?.id);
+-        const child = this.addChild(l, { ref, agent, computer, title, origin: 'spawn', brief });
+-        this.freshAt.set(ref, this.now());
+-        this.live.set(ref, { state: 'starting', lastReply: null, updatedAt: this.now() });
+-        this.save();
+-        this.changed(leadRef, ref);
+-        return this.view(child);
+     }
+ 
+@@ -954,7 +1025,16 @@ export class LeadService {
+     }
+ 
+-    async send(b: Record<string, unknown>): Promise<{ ok: true; steered?: boolean; ignored?: string[]; warning?: string }> {
+-        const text = typeof b.text === 'string' ? b.text.trim() : '';
+-        if (!text) throw new LeadError(400, 'text required');
++    async send(b: Record<string, unknown>): Promise<{ ok: true; steered?: boolean; ignored?: string[]; warning?: string } | {planOnly:true;child:string;model?:string}> {
++        let text = typeof b.text === 'string' ? b.text.trim() : '';
++        if ('changes' in b) {
++            const parts = b.changes;
++            if (text || !Array.isArray(parts) || !parts.length || parts.length > 16 ||
++                !parts.every(p => typeof p === 'string' && !!p.trim()))
++                throw new LeadError(400, 'provide 1 to 16 nonempty changes instead of text');
++            if (parts.reduce((n, part) => n + Buffer.byteLength(part.trim()), 0) > 16000)
++                throw new LeadError(400, 'changes exceed 16000 bytes');
++            text = parts.map(p => p.trim()).join('\n\n');
++        }
++        if (!text && b.planOnly !== true) throw new LeadError(400, 'text required');
+         const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+         const explicitEffort = str(b.effort) ?? str(b.reasoningEffort);
+@@ -963,63 +1043,81 @@ export class LeadService {
+         const p = parseRef(c.ref)!;
+         const leadP = parseRef(l.ref);
+-        if (p.kind === 'alma') {
+-            if (explicitEffort && !LEAD_EFFORTS.includes(explicitEffort)) {
+-                throw new LeadError(400, `effort is ${LEAD_EFFORTS.join(', ')}`);
++        const {model,codex} = p.kind === 'alma' ? this.budgetModel(undefined,p) :
++            { model:undefined, codex:c.agent === 'codex' && !p.computerId };
++        if (['changes','taskKey','moduleKey','permissionScope','accountRef'].some(k => k in b)) {
++            const child = p.kind === 'alma' ? this.host.thread(p.threadId) : null;
++            const parent = leadP?.kind === 'alma' ? this.host.thread(leadP.threadId) : null;
++            const binding = this.batchBinding(b,l.ref,child?.projectId ?? null,model,!!c.isolated || !!child?.private);
++            if (!child || child.private || c.archived || c.isolated || c.origin !== 'spawn' ||
++                b.child !== c.ref || b.model !== model || !binding || binding !== c.budgetBinding ||
++                !parent || parent.private || parent.projectId !== child.projectId || child.leadParentId !== parent.id)
++                throw new LeadError(409, 'worker task, module, project, model or permission scope changed');
++        }
++        if (b.planOnly === true) return {planOnly:true,child:c.ref,model};
++        if (codex) this.reserveCodex(c.ref);
++        try {
++            if (p.kind === 'alma') {
++                if (explicitEffort && !LEAD_EFFORTS.includes(explicitEffort)) {
++                    throw new LeadError(400, `effort is ${LEAD_EFFORTS.join(', ')}`);
++                }
++                c.reportedState = '';
++                // Explicit --effort overrides for this turn; otherwise preserve the child's own effort.
++                const effort = explicitEffort ?? this.host.thread(p.threadId)?.effort ?? undefined;
++                const r = await this.host.sendAlma(p.threadId, text, {
++                    ...(leadP?.kind === 'alma' && !c.isolated ? { fromThreadId: leadP.threadId } : {}),
++                    ...(effort ? { reasoningEffort: effort } : {}),
++                    ...(model ? {model,leadExactModel:true} : {}),
++                });
++                if (r.status >= 400) throw new LeadError(r.status, (r.body as { error?: string })?.error ?? `HTTP ${r.status}`);
++                this.live.set(c.ref, { ...(this.live.get(c.ref) ?? { lastReply: null }), state: 'working', updatedAt: this.now() });
++                l.updatedAt = this.now();
++                this.save();
++                this.changed(l.ref, c.ref);
++                const rb = (r.body ?? null) as { steered?: boolean; ignored?: unknown; warning?: unknown } | null;
++                if (rb?.steered) {
++                    if (explicitEffort) {
++                        const ignored = Array.isArray(rb.ignored) && rb.ignored.length ? (rb.ignored as string[]) : ['reasoningEffort'];
++                        const warning =
++                            typeof rb.warning === 'string' && rb.warning
++                                ? rb.warning
++                                : 'Thread is mid-turn (steered); reasoningEffort ignored for the active turn';
++                        return { ok: true, steered: true, ignored, warning };
++                    }
++                    return { ok: true, steered: true };
++                }
++                return { ok: true };
++            }
++            if (explicitEffort) {
++                throw new LeadError(
++                    400,
++                    `--effort cannot be changed on an existing ${c.agent} chat; pass --effort on alma lead spawn / alma lead handoff or use the agent's own command`
++                );
+             }
+             c.reportedState = '';
+-            // Explicit --effort overrides for this turn; otherwise preserve the child's own effort.
+-            const effort = explicitEffort ?? this.host.thread(p.threadId)?.effort ?? undefined;
+-            const r = await this.host.sendAlma(p.threadId, text, {
+-                ...(leadP?.kind === 'alma' && !c.isolated ? { fromThreadId: leadP.threadId } : {}),
+-                ...(effort ? { reasoningEffort: effort } : {}),
+-            });
+-            if (r.status >= 400) throw new LeadError(r.status, (r.body as { error?: string })?.error ?? `HTTP ${r.status}`);
++            if (p.computerId) {
++                const r = await this.host.remote(p.computerId, 'POST', 'task', { text, pane: p.pane });
++                const o = r.body as { error?: { message?: string } } | null;
++                if (r.status >= 400 || o?.error) throw new LeadError(r.status >= 400 ? r.status : 409, o?.error?.message ?? `HTTP ${r.status}`);
++            } else {
++                const h = this.host.herdr();
++                if (!h || !(await h.ensureOnline())) throw new LeadError(503, 'herdr is not running');
++                const panes = this.snapPanes();
++                if (panes && !panes.get(p.pane)) throw new LeadError(404, 'that chat is closed');
++                if (panes?.get(p.pane)?.agent_status === 'working') throw new LeadError(409, 'that chat is mid-turn; wait for it (alma lead wait) and send again');
++                try {
++                    await h.start({ text, pane: p.pane });
++                } catch (err) {
++                    throw new LeadError(502, err instanceof Error ? err.message : String(err));
++                }
++            }
++            this.freshAt.set(c.ref, this.now());
+             this.live.set(c.ref, { ...(this.live.get(c.ref) ?? { lastReply: null }), state: 'working', updatedAt: this.now() });
+             l.updatedAt = this.now();
+             this.save();
+             this.changed(l.ref, c.ref);
+-            const rb = (r.body ?? null) as { steered?: boolean; ignored?: unknown; warning?: unknown } | null;
+-            if (rb?.steered) {
+-                if (explicitEffort) {
+-                    const ignored = Array.isArray(rb.ignored) && rb.ignored.length ? (rb.ignored as string[]) : ['reasoningEffort'];
+-                    const warning =
+-                        typeof rb.warning === 'string' && rb.warning
+-                            ? rb.warning
+-                            : 'Thread is mid-turn (steered); reasoningEffort ignored for the active turn';
+-                    return { ok: true, steered: true, ignored, warning };
+-                }
+-                return { ok: true, steered: true };
+-            }
+             return { ok: true };
++        } finally {
++            if (codex) this.budgetRef = null;
+         }
+-        if (explicitEffort) {
+-            throw new LeadError(
+-                400,
+-                `--effort cannot be changed on an existing ${c.agent} chat; pass --effort on alma lead spawn / alma lead handoff or use the agent's own command`
+-            );
+-        }
+-        c.reportedState = '';
+-        if (p.computerId) {
+-            const r = await this.host.remote(p.computerId, 'POST', 'task', { text, pane: p.pane });
+-            const o = r.body as { error?: { message?: string } } | null;
+-            if (r.status >= 400 || o?.error) throw new LeadError(r.status >= 400 ? r.status : 409, o?.error?.message ?? `HTTP ${r.status}`);
+-        } else {
+-            const h = this.host.herdr();
+-            if (!h || !(await h.ensureOnline())) throw new LeadError(503, 'herdr is not running');
+-            const panes = this.snapPanes();
+-            if (panes && !panes.get(p.pane)) throw new LeadError(404, 'that chat is closed');
+-            if (panes?.get(p.pane)?.agent_status === 'working') throw new LeadError(409, 'that chat is mid-turn; wait for it (alma lead wait) and send again');
+-            try {
+-                await h.start({ text, pane: p.pane });
+-            } catch (err) {
+-                throw new LeadError(502, err instanceof Error ? err.message : String(err));
+-            }
+-        }
+-        this.freshAt.set(c.ref, this.now());
+-        this.live.set(c.ref, { ...(this.live.get(c.ref) ?? { lastReply: null }), state: 'working', updatedAt: this.now() });
+-        l.updatedAt = this.now();
+-        this.save();
+-        this.changed(l.ref, c.ref);
+-        return { ok: true };
+     }
+ 

@@ -1,0 +1,77 @@
+diff --git a/desktop-native/internal/app/mainpane.go b/desktop-native/internal/app/mainpane.go
+--- a/desktop-native/internal/app/mainpane.go
++++ b/desktop-native/internal/app/mainpane.go
+@@ -72,10 +72,14 @@ func (a *App) main(c *ui.Context, p *theme.Palette) {
+ 				return
+ 			}
+-			a.botRoomBanner(c, p, ts) // bots_chat.go: multi-bot room header & Goal Board
+-			a.chatOrBotIM(c, p, ts)   // bots_im.go: a bot room's or a bot DM's bubble stream
++			a.botRoomBanner(c, p, ts)                                 // bots_chat.go: multi-bot room header & Goal Board
++			a.chatOrBotIM(c, p, ts)                                   // bots_im.go: a bot room's or a bot DM's bubble stream
+ 			col := ui.Column(c).Shrink(0).Padding(0, 9.1, 9.75, 9.75) // p1: pb-3 is 9.75 (was 9.8)
+ 			if !a.qwQuickChat() {
+ 				split := cvSplitTreeOf(a.cvs.trees, a.current) != nil
+-				cmpInColumnW(col, a.t2ListPadR(col, ts, cgListPadR), a.ccwMaxW(), a.paneComposerW(col, split))
++				maxW := a.ccwMainMaxW()
++				if a.botIMThread(ts.id) {
++					maxW = a.ccwMaxW()
++				}
++				cmpInColumnW(col, a.t2ListPadR(col, ts, cgListPadR), maxW, a.paneComposerW(col, split))
+ 			}
+ 			a.cgRevealFade(c, col, cgRevInput).Children(func() { // cg_reveal.go
+@@ -247,12 +251,17 @@ func (a *App) chatList(c *ui.Context, p *theme.Palette, ts *threadState, msgs []
+ 	dockChat := a.ux34DockBuilding()
+ 	ls := a.chatListState(ts)
+-	atEnd := ls.AtEnd() && jumpRow < 0 // msg_toolcull.go: rows above stay above
++	atEnd := ls.AtEnd() && jumpRow < 0                                    // msg_toolcull.go: rows above stay above
+ 	lt, lrDef, lb, ll := a.qwQcListPad(8.25, cgListPadR, 6.5, cgListPadL) // cg_align.go
+ 	if dockChat {
+ 		lrDef, ll = 4, 4
+ 	}
+-	var holdRowW, curListW float32
++	var holdRowW, curListW, insetW float32
+ 	if !dockChat {
+-		holdRowW, curListW = a.paneHoldRowW(pane, ts, split, ll, lrDef)
++		holdRowW, curListW, insetW = a.paneHoldRowW(pane, ts, split, ll, lrDef)
++	}
++	folio := !dockChat && !a.qwQuickChat() && a.folio()
++	compact := folio && insetW > 0 && insetW <= 520
++	if compact {
++		ll, lrDef = 0, 0
+ 	}
+ 	list = ui.List(c, ls, len(msgs), func(i int) {
+@@ -271,5 +280,13 @@ func (a *App) chatList(c *ui.Context, p *theme.Palette, ts *threadState, msgs []
+ 			row = ui.Column(c).Padding(0, 10, 6.5, 10)
+ 		} else {
+-			row = ui.Column(c).Padding(a.qwQcRowPad(0, 39, 6.5, 19.5)) // qw_qc_compact.go
++			left, right := ccwRowInsets(insetW)
++			bottom := float32(6.5)
++			if compact {
++				left, right = 7, 7
++			}
++			if folio && msgs[i].Role() == "user" {
++				bottom = 0
++			}
++			row = ui.Column(c).Padding(a.qwQcRowPad(0, right, bottom, left))
+ 		}
+ 		// pane_chrome.go: hold row width while any horizontal sidebar/panel moves.
+@@ -285,4 +302,8 @@ func (a *App) chatList(c *ui.Context, p *theme.Palette, ts *threadState, msgs []
+ 		a.n3aRow(c, p, ts, row, msgs, i, last && generating)
+ 		row.Children(func() {
++			// A split pane can have a different type size from its neighbour.
++			saved := a.msgUI.folioNarrow
++			a.msgUI.folioNarrow = compact
++			defer func() { a.msgUI.folioNarrow = saved }()
+ 			a.msgRow(c, p, ts, msgs, i, last && generating, hovered)
+ 		})
+@@ -314,5 +335,9 @@ func (a *App) chatList(c *ui.Context, p *theme.Palette, ts *threadState, msgs []
+ 		listW = curListW
+ 	}
+-	el, er := ccwExtra(listW, a.ccwMaxW(), ll, lr) // ccw_chatwidth.go
++	maxW := a.ccwMaxW()
++	if !dockChat {
++		maxW = a.ccwMainMaxW()
++	}
++	el, er := ccwExtra(listW, maxW, ll, lr)
+ 	if !dockChat {
+ 		a.paneNoteRestGutter(pane, list.Bounds().W, ll, lr, el, er)

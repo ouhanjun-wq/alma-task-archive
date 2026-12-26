@@ -1,0 +1,26 @@
+diff --git a/desktop-native/internal/app/lg_barracks.go b/desktop-native/internal/app/lg_barracks.go
+--- a/desktop-native/internal/app/lg_barracks.go
++++ b/desktop-native/internal/app/lg_barracks.go
+@@ -628,4 +628,7 @@ func (a *App) lgUnitRow(c *ui.Context, p *theme.Palette, u api.LegionUnit) bool
+ 			}
+ 		})
++		if duty := lgDuty(u); duty.Title != "" {
++			ui.Text(c, duty.Title).Width(150).FontSize(textSm).FontWeight(600).TextColor(p.Foreground).SingleLine().Ellipsis("…").Tooltip(duty.Detail)
++		}
+ 		who := lgRole(u.Role) + " · " + lgAgent(u.Agent)
+ 		if u.Model != "" {
+@@ -641,5 +644,5 @@ func (a *App) lgUnitRow(c *ui.Context, p *theme.Palette, u api.LegionUnit) bool
+ 		lgPips(c, p, u.Rank)
+ 		ui.Text(c, lgRank(u.Rank, u.RankName)).Width(96).FontSize(textXs).LineHeight(lhXs).TextColor(p.MutedForeground).SingleLine().Ellipsis("…")
+-		rec := ""
++		rec := "0/0"
+ 		if u.Stats.Ops > 0 {
+ 			rec = i18n.T("legion.record", "{{wins}}/{{ops}} won", "wins", strconv.Itoa(u.Stats.Wins), "ops", strconv.Itoa(u.Stats.Ops))
+@@ -690,4 +693,7 @@ func (a *App) lgUnitDialog(c *ui.Context, p *theme.Palette) {
+ 					return
+ 				}
++				if duty := lgDuty(*u); duty.Title != "" {
++					ui.Text(c, duty.Title+" · "+duty.Detail).FillWidth().FontSize(textSm).FontWeight(600).TextColor(p.Foreground).MaxLines(3)
++				}
+ 				ui.Row(c.Key("rank")).Gap(8).AlignItems(ui.Center).Children(func() {
+ 					lgPips(c, p, u.Rank)

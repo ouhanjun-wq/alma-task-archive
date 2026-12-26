@@ -1,0 +1,54 @@
+diff --git a/desktop-native/internal/app/view.go b/desktop-native/internal/app/view.go
+--- a/desktop-native/internal/app/view.go
++++ b/desktop-native/internal/app/view.go
+@@ -75,4 +75,30 @@ var (
+ // canvasPalette is the palette the conversation pane draws in: the light
+ // look's white canvas, any other palette (dark, a custom theme) as is.
++// Folio only supplies paper colours for the two stock palettes.
++// A custom palette or Soft Dark keeps its own surfaces.
++func folioPalette(dark bool) *theme.Palette {
++	p := theme.For(dark)
++	ink, paper, side, raised, wash, line, quiet, accent := "#302F2B", "#FAF9F5", "#F1F0EA", "#FFFEFB", "#EDEBE4", "#DDDAD0", "#67655E", "#A3482D"
++	if dark {
++		ink, paper, side, raised, wash, line, quiet, accent = "#EEECE6", "#272725", "#20201E", "#30302D", "#363632", "#484742", "#B8B6AD", "#E99B7C"
++	}
++	p.Background, p.Foreground = ui.Hex(paper), ui.Hex(ink)
++	p.Sidebar, p.SidebarForeground, p.RowFg = ui.Hex(side), p.Foreground, p.Foreground.Alpha(.88)
++	p.Card, p.CardForeground = ui.Hex(raised), p.Foreground
++	p.SidebarAccent, p.SidebarAccFg = p.Card, p.Foreground
++	p.Popover, p.PopoverForeground = p.Card, p.Foreground
++	p.Muted, p.MutedForeground = ui.Hex(wash), ui.Hex(quiet)
++	p.ChatUserBg, p.ChatUserFg = p.Muted, p.Foreground
++	p.Accent, p.AccentForeground = p.Muted, p.Foreground
++	p.Secondary, p.SecondaryFg = p.Muted, p.Foreground
++	p.Input, p.Border, p.SidebarBorder = ui.Hex(line), ui.Hex(line), ui.Hex(line)
++	p.Primary, p.PrimaryForeground = ui.Hex(accent), p.Background
++	p.ComposerBg, p.CodeBlockBg, p.CardEdge = p.Card, p.Muted, p.Border
++	return p
++}
++
++var folioLight, folioDark = folioPalette(false), folioPalette(true)
++var folioDayUI, folioNightUI = folioLight.UI(), folioDark.UI()
++
+ func canvasPalette(p *theme.Palette) *theme.Palette {
+ 	if p == paletteLight {
+@@ -96,4 +122,13 @@ func (a *App) palette(c *ui.Context) *theme.Palette {
+ 		return tp
+ 	}
++	if a.folio() && a.themeSetting != themeSoftDark {
++		p, th := folioLight, folioDayUI
++		if dark {
++			p, th = folioDark, folioNightUI
++		}
++		c.SetTheme(a.uiSTheme(th))
++		a.applyMarkdownTheme(p)
++		return p
++	}
+ 	if dark {
+ 		c.SetTheme(a.uiSTheme(uiDark))
+@@ -160,4 +195,5 @@ func (a *App) View(c *ui.Context) {
+ 			a.paneChromeBegin(c)
+ 			a.main(c, canvasPalette(p))
++			a.hudChatPanel(c, p)
+ 			// lead_ui.go: the Lead panel
+ 			a.leadPanel(c, canvasPalette(p))

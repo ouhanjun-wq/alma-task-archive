@@ -1,0 +1,14 @@
+diff --git a/desktop-native/internal/app/messages_edit.go b/desktop-native/internal/app/messages_edit.go
+--- a/desktop-native/internal/app/messages_edit.go
++++ b/desktop-native/internal/app/messages_edit.go
+@@ -27,5 +27,9 @@ func (a *App) msgUser(c *ui.Context, p *theme.Palette, ts *threadState, msgs []a
+ 		// turnfold.go: the fold-all button after the toolbar, shown without
+ 		// hover; the toolbar holds its place while the turn below folds.
+-		bar := a.w5ActRoot(c, turnFoldKey(m), ui.Row(c).Height(iconBtn).Margin(9.75, 0, 0, 0).Padding(0, 6.5).Gap(3.25).AlignItems(ui.Center))
++		top := float32(9.75)
++		if a.folio() && !a.qwQuickChat() && !a.ux34DockBuilding() {
++			top = 0
++		}
++		bar := a.w5ActRoot(c, turnFoldKey(m), ui.Row(c).Height(iconBtn).Margin(top, 0, 0, 0).Padding(0, 6.5).Gap(3.25).AlignItems(ui.Center))
+ 		bar.Children(func() {
+ 			row := ui.Row(c).Height(iconBtn).Gap(3.25).AlignItems(ui.Center)

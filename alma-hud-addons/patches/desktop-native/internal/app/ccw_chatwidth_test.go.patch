@@ -1,0 +1,62 @@
+diff --git a/desktop-native/internal/app/ccw_chatwidth_test.go b/desktop-native/internal/app/ccw_chatwidth_test.go
+--- a/desktop-native/internal/app/ccw_chatwidth_test.go
++++ b/desktop-native/internal/app/ccw_chatwidth_test.go
+@@ -1,5 +1,11 @@
+ package app
+ 
+-import "testing"
++import (
++	"testing"
++
++	"github.com/egoist/mygo/ui/markdown"
++
++	"github.com/yetone/alma/desktop-native/internal/theme"
++)
+ 
+ func TestCcwExtra(t *testing.T) {
+@@ -36,2 +42,45 @@ func TestCcwChoice(t *testing.T) {
+ 	}
+ }
++
++func TestCcwMainReadingColumn(t *testing.T) {
++	a, _ := liveApp()
++	for _, tc := range []struct {
++		pane, wantProse float32
++	}{
++		{1280, 720.5},
++		{460, 344.25},
++	} {
++		left, right := ccwExtra(tc.pane, a.ccwMainMaxW(), cgListPadL, cgListPadR)
++		rowLeft, rowRight := ccwRowInsets(tc.pane)
++		prose := tc.pane - cgListPadL - cgListPadR - left - right - rowLeft - rowRight - 26
++		if prose != tc.wantProse {
++			t.Errorf("pane %v: prose width %v, want %v", tc.pane, prose, tc.wantProse)
++		}
++	}
++	l, r := ccwRowInsets(590)
++	if l != 15.75 || r != 27.5 {
++		t.Errorf("midway row insets (%v, %v), want (15.75, 27.5)", l, r)
++	}
++}
++
++func TestCcwReadingProseRhythm(t *testing.T) {
++	for _, tc := range []struct {
++		palette *theme.Palette
++		leading float32
++	}{
++		{theme.Light(), 1.55},
++		{theme.Dark(), 1.60},
++	} {
++		base := markdown.Theme{FontSize: 13, LineHeight: 1.4}
++		reply := base
++		msgProseTheme(&reply, tc.palette)
++		if delta := reply.LineHeight - tc.leading; delta < -.0001 || delta > .0001 || reply.BlockSpacing != 1 || reply.Headings[0].Top <= reply.Headings[0].Bottom {
++			t.Errorf("dark %v: line height %v, block spacing %v, heading %+v",
++				tc.palette.Dark, reply.LineHeight, reply.BlockSpacing, reply.Headings[0])
++		}
++		msgClassicTheme(&reply, &base, tc.palette)
++		if reply.LineHeight != base.LineHeight || reply.FontSize != base.FontSize {
++			t.Error("classic reply did not restore the existing type metrics")
++		}
++	}
++}
