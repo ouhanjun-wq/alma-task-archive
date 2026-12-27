@@ -64,3 +64,12 @@ func TestStudioRoster(t *testing.T) {
 		t.Fatal("lost a real agent")
 	}
 }
+
+func TestStudioChapterNames(t *testing.T) {
+	if chapterName(cvTurn{}, 3) != "第 4 轮" || chapterName(cvTurn{title: "A\n  B"}, 1) != "A B" {
+		t.Fatal("chapter labels")
+	}
+	if absStudio(-9) != 9 || absStudio(4) != 4 {
+		t.Fatal("snap")
+	}
+}

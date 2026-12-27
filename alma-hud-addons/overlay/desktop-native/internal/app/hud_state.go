@@ -13,6 +13,7 @@ import (
 const hudRoute = "/hud"
 
 type hudAppState struct {
+	dockX, dockY             int
 	pageRelease, edgeRelease *time.Timer
 	mgr                      *hud.Manager
 	edgeWin                  *mygo.Window

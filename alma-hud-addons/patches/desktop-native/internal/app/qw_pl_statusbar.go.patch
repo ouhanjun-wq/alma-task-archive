@@ -1,22 +1,25 @@
 --- a/desktop-native/internal/app/qw_pl_statusbar.go
 +++ b/desktop-native/internal/app/qw_pl_statusbar.go
-@@ -3,5 +3,8 @@
+@@ -2,6 +2,11 @@
+ 
  import (
++	"fmt"
  	"math"
++	"path/filepath"
 +	"slices"
  	"sort"
 +	"strconv"
 +	"strings"
  	"time"
  
-@@ -42,5 +45,5 @@
+@@ -42,5 +47,5 @@
  // priority descending); this keeps that order for a feed that does not.
  // Call on the UI thread, through a.update so the window redraws.
 -func qwPlSetStatusBar(items []qwPlStatusItem) {
 +func qwPlSetStatusBar(items []qwPlStatusItem) bool {
  	var out []qwPlStatusItem
  	for _, it := range items {
-@@ -56,5 +59,21 @@
+@@ -56,5 +61,21 @@
  		return out[i].Priority > out[j].Priority
  	})
 +	if slices.Equal(qwPlItems, out) {
@@ -38,14 +41,14 @@
 +	return true
  }
  
-@@ -74,5 +93,5 @@
+@@ -74,5 +95,5 @@
  // conversation when that thread is not on screen or it names none. A
  // toolbar button is about no thread, so every pane has it.
 -func (a *App) qwPlStatusBar(c *ui.Context, p *theme.Palette) {
 +func (a *App) qwPlStatusBar(c *ui.Context, p *theme.Palette, tight, iconOnly bool) {
  	if len(qwPlItems) == 0 {
  		return
-@@ -88,4 +107,14 @@
+@@ -88,4 +109,14 @@
  	var shown []qwPlStatusItem
  	for _, it := range qwPlItems {
 +		// Only the active pane's HUD meter is rendered in the toolbar slot.
@@ -60,7 +63,13 @@
 +		}
  		if it.Button || qwPlItemHere(it.ThreadID, a.current, routed, panes) {
  			shown = append(shown, it)
-@@ -99,7 +128,14 @@
+@@ -96,10 +127,20 @@
+ 	}
+ 	ui.Row(c.Key("qw-pl-status")).AlignItems(ui.Center).Gap(3.25).Children(func() {
++		if !iconOnly {
++			a.studioChapters(c, p)
++		}
+ 		for _, it := range shown {
  			if it.Button {
  				b := ghostIcon{w: 29.3, radius: radiusMd, icon: iconSize, fg: p.MutedForeground}.build(c.Key(it.ID), p, plpSVG(it.Icon), it.Tooltip)
 +				if tight {
@@ -75,7 +84,7 @@
 +				a.hudWorkingBadge(c, p, it, iconOnly)
  				continue
  			}
-@@ -160,4 +196,7 @@
+@@ -160,4 +201,7 @@
  		tx.TextColor(fadeColor(tx, "fg", fg, hoverDuration))
  	})
 +	a.qwPlItemTip(c, p, it, span)
@@ -83,7 +92,7 @@
 +func (a *App) qwPlItemTip(c *ui.Context, p *theme.Palette, it qwPlStatusItem, span ui.Element) {
  	if it.Tooltip == "" {
  		return
-@@ -199,2 +238,228 @@
+@@ -199,2 +243,416 @@
  	}
  }
 +
@@ -161,6 +170,11 @@
 +	if b.Hovered() {
 +		b.Background(p.Popover).Border(1, tone.Alpha(.7))
 +	}
++	if a.win != nil && b.Bounds().W > 0 {
++		rect := b.Bounds()
++		a.hudState().dockX = int(rect.X + rect.W/2)
++		a.hudState().dockY = int(rect.Y + rect.H/2)
++	}
 +	st := ui.Local(b, hudBadgeMotion{}, func() hudBadgeMotion { return hudBadgeMotion{signature: it.Tooltip} })
 +	if st.signature != it.Tooltip {
 +		st.signature = it.Tooltip
@@ -189,6 +203,31 @@
 +		}
 +		ui.Text(c, it.Text).MaxWidth(width).MaxLines(1).Ellipsis("…").FontSize(10.5).TextColor(p.Foreground)
 +	})
++	drag := ui.Local(b, "studio-pull", func() ui.Point { return ui.Point{} })
++	if dx, dy, ok := b.Dragged(); ok {
++		drag.X += dx
++		drag.Y += dy
++		if !p3Battery() && !strings.HasSuffix(title, " · 静态") {
++			b.Translate(max(-32, min(32, drag.X*.36)), max(-42, min(28, drag.Y*.36)))
++		}
++		if math.Hypot(float64(drag.X), float64(drag.Y)) > 38 {
++			b.Border(2, tone)
++		}
++	}
++	if _, _, ended := b.DragEnded(); ended {
++		pulled := math.Hypot(float64(drag.X), float64(drag.Y)) > 38
++		*drag = ui.Point{}
++		if pulled {
++			hudOrbit = ""
++			st := a.hudState()
++			if !st.miniShown {
++				a.hudToggleMini()
++			} else {
++				st.miniWin.ShowInactive()
++			}
++			return
++		}
++	}
 +	if b.Clicked() {
 +		if len(children) == 0 {
 +			hudOrbit = ""
@@ -311,4 +350,162 @@
 +		}
 +	})
 +	a.qwPlItemTip(c, p, it, slot)
++}
++
++// Only indices are retained between frames. Titles come from the visible branch.
++type studioChapterState struct {
++	thread               string
++	open                 bool
++	page, expanded, back int
++	anchor               string
++}
++
++func chapterName(t cvTurn, i int) string {
++	v := strings.TrimSpace(t.title)
++	if v == "" {
++		return "第 " + strconv.Itoa(i+1) + " 轮"
++	}
++	if len(v) > 512 {
++		v = v[:512]
++	}
++	v = strings.Join(strings.Fields(v), " ")
++	r := []rune(v)
++	if len(r) > 48 {
++		v = string(r[:48]) + "…"
++	}
++	return v
++}
++
++func (a *App) studioChapters(c *ui.Context, p *theme.Palette) {
++	ts := a.states[a.current]
++	if ts == nil || ts.data == nil || len(ts.data.Messages) < 2 {
++		return
++	}
++	btn := ui.ButtonBase(c.Key("studio-chapters")).KeepFocus().Height(24).Width(24).Radius(12).AlignItems(ui.Center).Justify(ui.Center).Label("聊天章节目录")
++	st := ui.Local(btn, studioChapterState{}, func() studioChapterState { return studioChapterState{} })
++	if st.thread != a.current {
++		*st = studioChapterState{thread: a.current, back: -1, expanded: -1}
++	}
++	if btn.Hovered() || st.open {
++		btn.Background(p.Muted)
++	}
++	btn.Children(func() { ui.Icon(c, artFIListTree).Size(14, 14).TextColor(p.Foreground) })
++	if btn.Clicked() {
++		st.open = !st.open
++		st.expanded = -1
++		st.page = -1
++	}
++	if !st.open {
++		return
++	}
++	turns := a.cvTurns(ts)
++	if len(turns) == 0 {
++		st.open = false
++		return
++	}
++	first, _ := ts.list.Visible()
++	current := 0
++	if first >= 0 && first < len(a.cv.tl.ofMsg) {
++		current = max(0, a.cv.tl.ofMsg[first])
++	}
++	const group = 6
++	const size = group * 6
++	if st.page < 0 {
++		st.page = current / size
++	}
++	st.page = min(st.page, (len(turns)-1)/size)
++	jump := func(i int) {
++		if current < len(a.cv.tl.ids) {
++			st.anchor = a.cv.tl.ids[current]
++			st.back = current
++		}
++		a.cvScrollToTurn(ts, i)
++		st.open = false
++	}
++	ui.Overlay(c, func() {
++		panel := tipShadow(ui.Column(c.Key("studio-index")).AttachTo(btn, ui.AnchorTop, ui.AnchorBottom).Margin(0, 0, 7, 0).Size(284, 260).Radius(16).Padding(10).Gap(5).Background(p.Popover).Border(1, p.Border), p)
++		panel.Children(func() {
++			action := func(label string, fn func()) {
++				b := ui.ButtonBase(c.Key(label)).KeepFocus().Padding(4, 6).Radius(7).Label(label)
++				if b.Hovered() {
++					b.Background(p.Muted)
++				}
++				b.Children(func() { ui.Text(c, label).FontSize(11).TextColor(p.Foreground) })
++				if b.Clicked() {
++					fn()
++				}
++			}
++			ui.Row(c).AlignItems(ui.Center).Children(func() {
++				ui.Text(c, "章节 · "+strconv.Itoa(len(turns))+" 轮").FontSize(12).TextColor(p.Foreground)
++				ui.Spacer(c)
++				if st.back >= 0 && st.back < len(a.cv.tl.ids) && a.cv.tl.ids[st.back] == st.anchor {
++					action("返回", func() { jump(st.back) })
++				}
++				if st.page > 0 {
++					action("‹", func() { st.page--; st.expanded = -1 })
++				}
++				if (st.page+1)*size < len(turns) {
++					action("›", func() { st.page++; st.expanded = -1 })
++				}
++				action("关闭", func() { st.open = false })
++			})
++			ui.Scroll(c.Key("chapters-" + strconv.Itoa(st.page))).Grow(1).MinHeight(0).FillWidth().Children(func() {
++				row := func(key, label string, indent float32, selected bool, fn func()) {
++					b := ui.ButtonBase(c.Key(key)).KeepFocus().FillWidth().Height(30).Padding(0, 5, 0, indent).Radius(7).AlignItems(ui.Center).Label(label)
++					if b.Hovered() || selected {
++						b.Background(p.Muted)
++					}
++					b.Children(func() {
++						ui.Text(c, label).FontSize(11.5).MaxWidth(244 - indent).MaxLines(1).Ellipsis("…").TextColor(p.Foreground)
++					})
++					if b.Clicked() {
++						fn()
++					}
++				}
++				for j := st.page * size; j < min(len(turns), (st.page+1)*size); j += group {
++					last := min(j+group, len(turns))
++					arrow := "▸ "
++					if st.expanded == j {
++						arrow = "▾ "
++					}
++					row("g"+strconv.Itoa(j), arrow+strconv.Itoa(j+1)+"–"+strconv.Itoa(last)+"   "+chapterName(turns[j], j), 4, current >= j && current < last, func() {
++						if st.expanded == j {
++							st.expanded = -1
++						} else {
++							st.expanded = j
++						}
++					})
++					if st.expanded != j {
++						continue
++					}
++					for i := j; i < last; i++ {
++						row("t"+strconv.Itoa(i), strconv.Itoa(i+1)+"  "+chapterName(turns[i], i), 15, current == i, func() { jump(i) })
++						if turns[i].msg < 0 {
++							continue
++						}
++						end := len(ts.data.Messages)
++						if i+1 < len(turns) {
++							end = turns[i+1].msg
++						}
++						for k := turns[i].msg; k < end; k++ {
++							var resources []srcOutput
++							if !msgMeta(&ts.data.Messages[k], "endResources", &resources) {
++								continue
++							}
++							for l, file := range resources {
++								if file.Path == "" {
++									continue
++								}
++								name := file.Title
++								if name == "" {
++									name = filepath.Base(file.Path)
++								}
++								row(fmt.Sprintf("f%d-%d", k, l), "↳ "+name, 25, false, func() { st.anchor = a.cv.tl.ids[current]; st.back = current; a.czScrollToRow(ts, k); st.open = false })
++							}
++						}
++					}
++				}
++			})
++		})
++	})
 +}

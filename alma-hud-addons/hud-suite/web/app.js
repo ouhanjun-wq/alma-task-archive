@@ -26,7 +26,7 @@
     grok: ['#435371', '#c2cfed'],
   };
 
-  var studio;
+  var studio, navigatorHUD;
   const views = ['hudchat','flow','tree','stats','legion','goals'];
   const state = {
     view: BOOT.tab === "quota" ? "stats" : views.includes(BOOT.tab) ? BOOT.tab : (BOOT.edge ? 'stats' : 'hudchat'),
@@ -34,7 +34,7 @@
     theme: safeGet('hud_v3_theme', 'auto'),
     motion: safeGet('hud_v3_motion', 'auto'),
     powerAC: false,
-    flowLayout: 'canvas', foldDone:false, manualCanvas:false, cameraHistory:[],
+    flowLayout: ['canvas','vertical','orbit'].includes(safeGet('hud-layout',''))?safeGet('hud-layout','canvas'):'canvas', foldDone:false, manualCanvas:false, cameraHistory:[],
     userPinnedLayout: false,
     scope: 'live',
     statusFilter: 'all',
@@ -190,7 +190,7 @@
     }, '*');
 
     if (state.view === 'flow') {
-      if (state.flowLayout === 'canvas') renderCanvasEdges();
+      if (state.flowLayout !== 'vertical') renderCanvasEdges();
       else requestAnimationFrame(renderVerticalEdges);
     }
   }
@@ -1019,6 +1019,7 @@
   function setView(v, returning = false) {
     if (!views.includes(v)) return;
     if(v===state.view && !returning && v==='hudchat' && state.hudchatLoaded){openCurrentGroup();return;}
+    if(v!==state.view)navigatorHUD?.leave(v);
     if (v !== state.view) { pauseReplay();state.deferredPan=false;stopPan(); }
     navigationEpoch++;
     state.view = v;timePower();studio?.view(v);
@@ -1037,6 +1038,7 @@
       renderStats();
       if (!state.statsLoading && (!state.statsData || Date.now()-lastStats>2200)) requestStats();
     }
+    navigatorHUD?.enter(v,!returning);
   }
 
   function syncChatVisibility() {
@@ -1156,7 +1158,7 @@
          ${tasks.map(t=>`<option value="${esc(t.id)}">${esc(t.title||t.id)}</option>`).join('')}
        </select>
        <div class="layout-switch">
-         ${[['vertical','精读流'],['canvas','全景画布']].map(([k,l])=>`<button type="button" id="layout-${k}" class="ls-btn${state.flowLayout===k?' is-active':''}" data-layout="${k}" aria-pressed="${state.flowLayout===k}">${l}</button>`).join('')}
+         ${[['vertical','精读流'],['canvas','全景画布'],['orbit','星轨']].map(([k,l])=>`<button type="button" id="layout-${k}" class="ls-btn${state.flowLayout===k?' is-active':''}" data-layout="${k}" aria-pressed="${state.flowLayout===k}">${l}</button>`).join('')}
        </div>
        <button type="button" class="work-btn is-primary" id="openDispatchBtn" title="${esc(routeText)}">+ 派单</button>
        <button type="button" id="replayFlowBtn">${state.replaying?'暂停':'回放'}</button>
@@ -1187,7 +1189,7 @@
     sub.querySelector('#mapStage').onchange=e=>{
       const sid=e.target.value;e.target.value='';
       if(!sid)return;
-      if(state.flowLayout==='canvas')focusCanvasStage(sid);
+      if(state.flowLayout!=='vertical')focusCanvasStage(sid);
       else [...document.querySelectorAll('.vf-stage-block')].find(el=>el.dataset.stageId===sid)?.scrollIntoView({behavior:effectivePower()==='ac'?'smooth':'instant',block:'start'});
     };
     if(previous?.id)sub.querySelector('#'+previous.id)?.focus({preventScroll:true});
@@ -1209,7 +1211,7 @@
       openDispatchDraft(dispatchTaskContext(), null, e.currentTarget);
     });
     sub.querySelectorAll('[data-layout]').forEach((b) => b.addEventListener('click', () => {
-      state.flowLayout = b.dataset.layout;
+      switchMap(b.dataset.layout);
       state.userPinnedLayout = true;
       document.body.dataset.flowLayout = state.flowLayout;
       renderFlow();
@@ -1244,7 +1246,7 @@
   function renderFlow() {
     const g=currentGraph();
     if(state.canvasScope!==state.scope){
-      state.canvasScope=state.scope;state.manualCanvas=false;state._didFitCanvas=false;
+      orbitCamera.clear();state.canvasScope=state.scope;state.manualCanvas=false;state._didFitCanvas=false;
       state.cameraHistory=[];state.foldDone=false;state.tx=state.ty=0;state.scale=1;
     }
     renderFlowSubbar(g);renderNow(g);
@@ -1607,6 +1609,7 @@
     const old=atlas;
     const prev=old?.pos.get(state.selectedId);
     atlas=mapBranches(g,width);
+    if(state.flowLayout==='orbit')atlas=orbitMap(g,width,atlas);
     const next=atlas.pos.get(state.selectedId);
     // Keep the selected card's centre fixed across status-driven reordering.
     if (state.manualCanvas && prev && next && old.width===width && prev.n.id===next.n.id) {
@@ -1640,6 +1643,13 @@
       b.className='flow-node branch is-'+n.status+(root?' trunk':'')+(state.selectedId===n.id?' is-selected':'')+
         (matchNode(n)?'':' is-dimmed')+(state.replaying&&n.order>state.replayStep?' is-future-replay':'');
       b.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;--node-c:${mapTint(n)}`;
+      const origin=old?.pos.get(n.id)||old?.pos.get(n.directParent);
+      if(origin&&index<=32&&b.animate&&!state.isPanning&&!state.replaying&&state.powerAC&&effectivePower()==='ac'&&!document.hidden&&document.body.dataset.focus==='focus'&&(origin.x!==x||origin.y!==y)){
+        b.getAnimations?.().filter(a=>a.id==='reposition').forEach(a=>a.cancel());
+        b.dataset.moving='1';
+        const anim=b.animate([{translate:(origin.x-x)+'px '+(origin.y-y)+'px',opacity:.65},{translate:'0px 0px',opacity:1}],{id:'reposition',duration:235,easing:'cubic-bezier(.22,.74,.22,1)'});
+        anim.onfinish=()=>{delete b.dataset.moving};
+      }
       const units=text=>Array.from(text).reduce((sum,c)=>sum+(c.charCodeAt(0)>255?1:0.59),0);
       const long=units(label)*15>w-47;
       const split=long && no && units(label)*13>w-20;
@@ -1674,7 +1684,12 @@
       else insp.hidden=true;
     }
     if((!state._didFitCanvas || old?.width!==width && !state.manualCanvas) && g.nodes.length && vp.clientWidth){
-      resetReadable(false);
+      if(state.flowLayout==='orbit'&&vp.clientHeight){
+        state._didFitCanvas=true;
+        state.scale=Math.min(1,vp.clientWidth/atlas.width,vp.clientHeight/atlas.height);
+        state.tx=(vp.clientWidth-atlas.width*state.scale)/2;state.ty=(vp.clientHeight-atlas.height*state.scale)/2;
+        applyCanvasTransform(false);
+      }else resetReadable(false);
     }
   }
   function renderCanvasEdges(){
@@ -1683,10 +1698,11 @@
     const boxes=[...pos.values()],rails=[6,width-6];
     for(let col=1;col<cols;col++)rails.push(width/2+(col-cols/2)*(W+gap));
     svg.setAttribute('width',width);svg.setAttribute('height',atlas.height);
-    const html=edges.map((e,i)=>{
+    const circles=(atlas.rings||[]).map(r=>`<circle class="hq-ring" cx="${atlas.cx}" cy="${atlas.cy}" r="${r.radius}"/>`).join('');
+    const html=circles+edges.map((e,i)=>{
       const a=pos.get(e.from),b=pos.get(e.to),reply=e.kind==='reply';
       const c=mapTint((reply?a:b).n);
-      const d=routeBetween(a,b,i,boxes,rails);
+      const d=atlas.rings?orbitPath(a,b,reply):routeBetween(a,b,i,boxes,rails);
       const live=isRunningStatus((reply?a:b).n.status);
       const dim=!matchNode(a.n)||!matchNode(b.n)||(state.replaying&&Math.max(a.n.order,b.n.order)>state.replayStep);
       return `<g class="route${reply?' back':''}${live?' live':''}" data-from="${esc(e.from)}" data-to="${esc(e.to)}" opacity="${dim?.14:live?.95:.66}">
@@ -3645,6 +3661,144 @@
     }
     return '<div class="studio-rail" aria-label="已记录的状态">'+seen.slice(-8).map(({kind,label})=>'<span class="'+kind+'">'+esc(label)+'</span>').join('<i aria-hidden="true">›</i>')+'</div>';
   }
+  // Positions depend on relationships and stable IDs, never simulated work.
+  const orbitCamera=new Map();
+  function switchMap(next){
+    orbitCamera.set(state.flowLayout,{scale:state.scale,tx:state.tx,ty:state.ty,manualCanvas:state.manualCanvas,_didFitCanvas:state._didFitCanvas,scope:state.scope});
+    const saved=orbitCamera.get(next);
+    if(saved&&saved.scope===state.scope)Object.assign(state,saved);
+    else Object.assign(state,{manualCanvas:false,_didFitCanvas:false,scale:1,tx:0,ty:0});
+    state.flowLayout=next;state.cameraHistory=[];safeSet('hud-layout',next);
+    applyCanvasTransform(false);
+  }
+  function orbitMap(g,width,base){
+    const all=[...base.pos.values()];
+    if(!all.length)return base;
+    const by=new Map(all.map(x=>[x.n.id,x])),children=new Map(),parents=new Set();
+    for(const e of base.edges){
+      if(e.kind==='reply')continue;
+      parents.add(e.to);
+      if(!children.has(e.from))children.set(e.from,[]);
+      children.get(e.from).push(e.to);
+    }
+    const central=by.get('alma:'+state.data?.currentThreadId)||all.find(v=>!parents.has(v.n.id))||all[0];
+    const pos=new Map(), rings=[],used=new Set([central.n.id]);
+    let frontier=[central.n.id], radius=0;
+    while(used.size<all.length){
+      const layer=[];
+      for(const id of frontier)for(const k of children.get(id)||[]){
+        if(by.has(k)&&!used.has(k)){layer.push(k);used.add(k)}
+      }
+      if(!layer.length)for(const k of by.keys())if(!used.has(k)){layer.push(k);used.add(k)}
+      frontier=layer;
+      layer.sort((a,b)=>(by.get(a).n.leadNo||0)-(by.get(b).n.leadNo||0)||a.localeCompare(b));
+      let at=0;
+      while(at<layer.length){
+        radius+=228;
+        const ids=layer.slice(at,at+Math.floor(2*Math.PI*radius/228));
+        at+=ids.length;rings.push({ids,radius});
+      }
+    }
+    const cx=Math.max(width/2,radius+122),cy=radius+84;
+    const put=(id,x,y,root=false)=>pos.set(id,{...by.get(id),x:x-88,y:y-48,w:176,h:96,root});
+    put(central.n.id,cx,cy,true);
+    for(const ring of rings)ring.ids.forEach((id,i)=>{
+      const a=2*Math.PI*i/ring.ids.length-Math.PI/2;
+      put(id,cx+ring.radius*Math.cos(a),cy+ring.radius*Math.sin(a));
+    });
+    return {...base,width:cx*2,height:cy*2,pos,rings,cx,cy};
+  }
+  function orbitPath(a,b,reply){
+    const x=a.x+a.w/2,y=a.y+a.h/2,dx=b.x+b.w/2-x,dy=b.y+b.h/2-y;
+    const k=1/Math.max(Math.abs(dx)/(a.w/2+4),Math.abs(dy)/(a.h/2+4));
+    const m=(reply?28:12)/Math.hypot(dx,dy);
+    return 'M'+(x+dx*k)+' '+(y+dy*k)+' Q'+(x+dx/2-dy*m)+' '+(y+dy/2+dx*m)+' '+(x+dx*(1-k))+' '+(y+dy*(1-k));
+  }
+  function installNavigator(){
+    const $=id=>document.getElementById(id), create=(tag,p,text,cls)=>{
+      const el=document.createElement(tag);if(cls)el.className=cls;
+      el.textContent=text||'';p.appendChild(el);return el;
+    };
+    const titles={hudchat:'会话',flow:'思维流',tree:'时间树',stats:'用量统计',legion:'军团',goals:'目标工作簿'};
+    const opener=create('button',document.querySelector('.topbar-left'),'⌘ K','hq-launch');
+    opener.title='工作台目录 · ⌘ K';opener.setAttribute('aria-label','工作台目录');
+    const dialog=create('dialog',document.body,'','hq-nav');
+    dialog.setAttribute('aria-label','工作台目录');
+    const top=create('div',dialog,'','hq-row');
+    create('strong',top,'工作台目录');
+    const close=create('button',top,'关闭  Esc');close.onclick=()=>dialog.close();
+    const search=create('input',dialog);search.placeholder='搜索功能、模型、任务和成果';search.type='search';
+    const list=create('div',dialog,'','hq-list');
+    const read=key=>{try{return JSON.parse(safeGet(key,'[]')).filter(v=>views.includes(v))}catch{return []}};
+    const pins=read('hud.pins'),recent=read('hud.recent'),places=new Map();
+    let keys=[],index=0;
+    function choose(v){
+      if(dialog.open)dialog.close();
+      if(v===state.view)return;
+      pushPosition();
+      setView(v);
+    }
+    function draw(){
+      list.replaceChildren();keys=[];index=0;
+      const q=search.value.trim().toLowerCase();
+      const pick=(title,detail,action,v)=>{
+        if(!String(title+' '+detail).toLowerCase().includes(q)||keys.length>=50)return;
+        const row=create('div',list,'','hq-row');
+        const btn=create('button',row,'','hq-dest');keys.push(btn);
+        create('b',btn,title);create('small',btn,detail);
+        btn.onclick=()=>{dialog.close();action()};
+        if(v){
+          const star=create('button',row,pins.includes(v)?'★':'☆');
+          star.setAttribute('aria-label','固定 '+title);star.setAttribute('aria-pressed',String(pins.includes(v)));
+          star.onclick=()=>{const i=pins.indexOf(v);if(i<0)pins.unshift(v);else pins.splice(i,1);safeSet('hud.pins',JSON.stringify(pins));draw();search.focus()};
+        }
+      };
+      const g=currentGraph();
+      const details={flow:g.nodes.length+' 个节点',tree:(state.data?.exchanges||[]).length+' 条互发记录',hudchat:(state.data?.tasks||[]).length+' 个任务组',stats:fmtCompact(g.totalTokens||0)+' tok',legion:'成员与分工',goals:'目标、约束与验收'};
+      for(const v of new Set([...pins,...recent,...views]))pick(titles[v],(recent.includes(v)?'最近 · ':'')+details[v]+' · ⌥'+(views.indexOf(v)+1),()=>choose(v),v);
+      pick('星轨视图','按任务关系展开',()=>{choose('flow');$('layout-orbit')?.click()});
+      for(const n of g.nodes.slice(0,300)){
+        pick(briefIdentity(n),[n.actionTitle,n.statusLabel].filter(Boolean).join(' · '),()=>{pushPosition();studio.jumpMember(n.id)});
+        if(n.artifact&&n.artifact!=='—')pick('关联 · '+n.artifact,briefIdentity(n),()=>{pushPosition();jumpToTree(n.id)});
+      }
+      for(const t of state.data?.tasks||[])pick(t.title||t.id,'任务组',()=>jumpToHudChat({taskId:t.id}));
+      if(!keys.length)create('p',list,'没有匹配记录');
+      keys[0]?.classList.add('current');
+    }
+    function show(){if(dialog.open){dialog.close();return}search.value='';draw();dialog.showModal();search.focus()}
+    opener.onclick=show;search.oninput=draw;
+    dialog.onclose=()=>{list.replaceChildren();keys=[];opener.focus({preventScroll:true})};
+    search.onkeydown=e=>{
+      if(e.isComposing||!keys.length)return;
+      if(e.key==='Enter'){e.preventDefault();keys[index].click();return}
+      if(!['ArrowUp','ArrowDown'].includes(e.key))return;
+      e.preventDefault();keys[index].classList.remove('current');
+      index=(index+(e.key==='ArrowDown'?1:-1)+keys.length)%keys.length;
+      keys[index].classList.add('current');keys[index].scrollIntoView({block:'nearest'});
+    };
+    document.addEventListener('keydown',e=>{
+      if(e.defaultPrevented||e.isComposing||e.repeat)return;
+      if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();show();return}
+      if(dialog.open||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+      if(e.altKey&&/^Digit[1-6]$/.test(e.code)){e.preventDefault();choose(views[Number(e.code.slice(-1))-1])}
+      if(e.key==='Escape'&&!dialog.open&&returns.length&&!state.replaying&&!state.settingsOpen&&!state.selectedId)$('navBack').click();
+    });
+    function leave(v){
+      const panel=$('pane-'+state.view);
+      if(panel)places.set(state.view,[...panel.querySelectorAll('[id]')].filter(el=>el.scrollTop||el.scrollLeft).slice(0,12).map(el=>[el.id,el.scrollTop,el.scrollLeft]));
+      const i=recent.indexOf(v);if(i>=0)recent.splice(i,1);recent.unshift(v);recent.length=Math.min(3,recent.length);safeSet('hud.recent',JSON.stringify(recent));
+    }
+    let transition;
+    function enter(v,restore){
+      const pane=$('pane-'+v);if(!pane)return;
+      transition?.cancel();transition=null;
+      if(restore)for(const [id,y,x] of places.get(v)||[]){const el=$(id);if(el&&pane.contains(el)){el.scrollTop=y;el.scrollLeft=x}}
+      if(effectivePower()==='ac'&&!document.hidden&&document.body.dataset.focus==='focus'&&pane.animate)
+        transition=pane.animate([{opacity:.58,transform:'translateY(5px) scale(.993)'},{opacity:1,transform:'none'}],{duration:210,easing:'cubic-bezier(.2,.76,.24,1)'});
+    }
+    return {show,leave,enter,stop(){transition?.cancel();transition=null}};
+  }
+
   function initStudio(){
     const $=id=>document.getElementById(id), flow=$('pane-flow'), scroll=$('treeScroll');
     const active=()=>!document.hidden&&document.body.dataset.focus==='focus';
@@ -3674,7 +3828,11 @@
     }
     function refresh(){
       const go=motion()&&state.view==='flow';
-      if(!go){clearTimeout(timer);hover='';paint()}
+      if(!go){
+        navigatorHUD?.stop();clearTimeout(timer);hover='';paint();
+        flow.querySelectorAll('.hq-seed').forEach(x=>x.remove());
+        flow.querySelectorAll('[data-moving]').forEach(x=>{x.getAnimations?.().forEach(a=>a.cancel());delete x.dataset.moving});
+      }
       if(!active()&&audio?.state==='running')void audio.suspend().catch(()=>{});
       if(active()&&sound&&motion()&&audio?.state==='suspended')void audio.resume().catch(()=>{});
       document.body.classList.toggle('studio-still',!motion());
@@ -3746,7 +3904,7 @@
       const dest=cards.find(x=>x.dataset.id===(forward?edge?.to:edge?.from))||cards[cards.indexOf(el)+(forward?1:-1)];
       if(dest){
         e.preventDefault();e.stopPropagation();(dest.querySelector('.vnode-head')||dest).focus({preventScroll:true});
-        if(state.flowLayout==='canvas')focusCanvasStage('',dest.dataset.id);
+        if(state.flowLayout!=='vertical')focusCanvasStage('',dest.dataset.id);
         else dest.scrollIntoView({block:'nearest',behavior:motion()?'smooth':'instant'});
       }
     },true);
@@ -3767,8 +3925,29 @@
     function graphUpdate(g){
       if(!g.nodes.length)pinned=hover='';
       const k=state.scope+'|'+state.flowLayout;
+      if(sketch!==k)graph=null;
       if(sketch!==k){clear();sketch=k;phaseKey='';lastEvent=''}
+      const previous=sketch===k?graph:null;
       graph=g;
+      const focus=g.nodes.find(n=>n.status==='blocked'||n.status==='waiting')||g.nodes.find(n=>n.status==='running');
+      flow.style.setProperty('--hq-active',focus?mapTint(focus):'var(--accent)');
+      if(previous&&motion()&&!state.replaying){
+        const old=new Map(previous.nodes.map(n=>[n.id,n]));
+        let budget=3;
+        for(const n of g.nodes){
+          const pre=old.get(n.id);if(!pre||!budget||pre.status===n.status)continue;
+          const node=flow.querySelector((state.flowLayout==='vertical'?'.vnode':'.branch')+'[data-id="'+CSS.escape(n.id)+'"]');
+          if(!node||node.querySelector('.hq-seed'))continue;
+          budget--;node.classList.add('studio-arrive');
+          const target=node.querySelector('.vnode-head')||node;
+          for(let j=0;j<6;j++){
+            const dot=make('i','hq-seed',target);dot.setAttribute('aria-hidden','true');
+            dot.style.setProperty('--x',Math.cos(j*Math.PI/3)*65+'px');dot.style.setProperty('--y',Math.sin(j*Math.PI/3)*34+'px');
+            dot.style.animationDirection=isDoneStatus(n.status)?'normal':'reverse';
+            dot.onanimationend=dot.onanimationcancel=()=>dot.remove();
+          }
+        }
+      }
       const ex=(state.data?.exchanges||[]).find(x=>state.scope==='live'||x.taskId===state.scope);
       const signature=ex&&[ex.id,ex.state,ex.replyVerified,ex.answered,ex.waitsForUser].join('|');
       if(!state.replaying&&signature&&phaseKey!==signature){
@@ -3843,6 +4022,7 @@
       lastId=id;link.hidden=true;share.postMessage({id,mini:!!BOOT.mini});
     }
     if(share)share.onmessage=({data})=>{
+      if(data?.dock && !BOOT.mini && !data.id){setView('flow');return}
       if(!data||typeof data.id!=='string'||data.id===lastId||data.mini===!!BOOT.mini)return;
       if(!/^[a-zA-Z0-9:_-]{1,110}$/.test(data.id))return;
       const id=data.id;
@@ -3850,20 +4030,24 @@
       link.onclick=()=>{link.hidden=true;lastId=id;jumpToHudChat(id.startsWith('task:')?{taskId:id}:{sessionId:id})};
     };
     window.addEventListener('pagehide',()=>share?.close());
+    if(BOOT.mini&&share){
+      const dock=make('button','hq-dock',document.querySelector('.topbar-right'));dock.textContent='联看';dock.title='同步当前定位并查看思维流';
+      dock.onclick=()=>{if(lastId)sendLocation(lastId);if(share)share.postMessage({dock:true,mini:true,id:lastId});setView('flow')};
+    }
     function jumpMember(id){
       state.scope='live';state.activeGraph=state.data?.graph||null;state.statusFilter='all';state.filterModelKey=null;
       setView('flow');
       const n=graph?.nodes.find(x=>x.id===id||x.sessionId===id);
       if(!n)return;
       state.selectedId=pinned=n.id;state.foldDone=false;renderFlow();
-      if(state.flowLayout==='canvas'){focusCanvasStage('',n.id);renderInspector(n.id)}
+      if(state.flowLayout!=='vertical'){focusCanvasStage('',n.id);renderInspector(n.id)}
       else flow.querySelector('.vnode[data-id="'+CSS.escape(n.id)+'"]')?.scrollIntoView({block:'center',behavior:motion()?'smooth':'instant'});
     }
     learn(state.view);
     return {graphUpdate,paint,refresh,tree,prefs,frame,clear,sendLocation,jumpMember,view(v){clear();learn(v);refresh()},start(){toggle.textContent='暂停'}};
   }
 
-  studio=initStudio();
+  studio=initStudio();navigatorHUD=installNavigator();
   // Expose minimal read-only debug hook for Playwright verification
   window.__HUD_DEBUG__ = { setView, getState: () => ({ view: state.view, power: effectivePower(), statsAgent: state.statsAgent, hasStats: Boolean(state.statsData), graphNodes: currentGraph().nodes.length }) };
 

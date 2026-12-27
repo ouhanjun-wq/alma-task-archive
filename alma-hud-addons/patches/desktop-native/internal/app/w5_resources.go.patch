@@ -1,0 +1,22 @@
+--- a/desktop-native/internal/app/w5_resources.go
++++ b/desktop-native/internal/app/w5_resources.go
+@@ -20,4 +20,5 @@
+ 	"runtime"
+ 	"strings"
++	"time"
+ 
+ 	"github.com/egoist/mygo"
+@@ -116,5 +117,12 @@
+ 	cards, changed := w5ResSplit(w5ResList(d.resources, ws))
+ 	if len(cards) > 0 {
+-		a.w5ResCards(c, p, cards, ws)
++		shell := ui.Column(c.Key("studio-result-" + id)).FillWidth()
++		start := ui.Local(shell, "resource-enter", func() time.Time { return c.Now() })
++		if age := c.Now().Sub(*start); age >= 0 && age < 350*time.Millisecond && !p3Battery() {
++			t := float32(age) / float32(350*time.Millisecond)
++			shell.Translate(0, 5*(1-t)*(1-t)).Opacity(.76 + .24*t)
++			c.After(32 * time.Millisecond)
++		}
++		shell.Children(func() { a.w5ResCards(c, p, cards, ws) })
+ 	}
+ 	if len(changed) > 0 {

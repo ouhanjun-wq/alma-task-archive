@@ -165,7 +165,7 @@
       "path": "desktop-native/internal/app/hud_mini.go",
       "payload": "overlay/desktop-native/internal/app/hud_mini.go",
       "base": null,
-      "after": "245032b39c9aa4e953e7041200cec2fae841613ef673bccd4f1c80f6d7c38c6e"
+      "after": "4cba641aebccd2725d82331ede376fe1d42edad98bd85e14005192fb13c2251b"
     },
     {
       "path": "desktop-native/internal/app/hud_page.go",
@@ -177,13 +177,13 @@
       "path": "desktop-native/internal/app/hud_state.go",
       "payload": "overlay/desktop-native/internal/app/hud_state.go",
       "base": null,
-      "after": "76a02f80d244bde1c884d0398147e83e17301c2294c726eb0aedbc74cb25f49f"
+      "after": "ae8066229d15a5ef8d001c7af824b6d520f3b9f38508732c29e722b58c820fc9"
     },
     {
       "path": "desktop-native/internal/app/hud_working_test.go",
       "payload": "overlay/desktop-native/internal/app/hud_working_test.go",
       "base": null,
-      "after": "3442a67d7046c8e8a5bfacde687d846ed608578417f65e72adbcca3919012337"
+      "after": "31f76f62f9fac85a8c39a2056ecd797210264abf188dc3ef122230a55966b12a"
     },
     {
       "path": "desktop-native/internal/app/lg_barracks.go",
@@ -273,7 +273,7 @@
       "path": "desktop-native/internal/app/qw_pl_statusbar.go",
       "payload": "patches/desktop-native/internal/app/qw_pl_statusbar.go.patch",
       "base": "94514d8d5597d634466f26e843ee5f923b728105aff5b63c5723c53340221ec6",
-      "after": "bc558f28c92d75ed370503b74275f6c15f4ed9492fae0627c4ceacdaff18749d"
+      "after": "62f0baff24103afbfa2a8de32205a38476ff5f7c0e0b05e1a8816d4e29d8b382"
     },
     {
       "path": "desktop-native/internal/app/r417_test.go",
@@ -826,6 +826,12 @@
       "payload": "patches/server-go/internal/turns/runner.go.patch",
       "base": "e9a6a36d7ae29a8db95d9d6b18f01a7da02cfaa88808d939735d4ba851e1cca1",
       "after": "34c99162caace615de28d158a739787ae06306131dee566499787d1c4c437df3"
+    },
+    {
+      "path": "desktop-native/internal/app/w5_resources.go",
+      "base": "34c0ceab42df123c4c4fbf33d84d596f718ccdd566b2d7edb07de6fb95b0fbf0",
+      "payload": "patches/desktop-native/internal/app/w5_resources.go.patch",
+      "after": "cbb362c80454c162964eb9d5a0b27682856db3e3f863b1a475703f9d51b51784"
     }
   ],
   "plugin": {
@@ -856,13 +862,13 @@
     "bridge/vendor_hudchat/tasks.py": "508201626992bfde139e72e16909039dc009d097411ef93493268af3d1c5fced",
     "bridge/vendor_hudchat/usage.py": "9044e50be600cdcfb52cb5fce9e95afe62c13d56a221811c1d2b3926ac056b1c",
     "main.ts": "c83f3a9a8291bb7326ffd6e72b384e2e05321c318189937d8805b22877a7370c",
-    "manifest.json": "d48adf624a11b1993913fd7b9f02fbda5e8119575d590d6bc682625d7f4de3b7",
-    "web/app.js": "0d73f988260f2a46baa635ba0d93ea867880b0a9d587410ad428272987574b5c",
+    "manifest.json": "d748d470d1a06f557da926150156a3d3f329ddb91fd292693927463ab588fee8",
+    "web/app.js": "188ef24127b25b358b0fc75ecea70b1ae15603f259ebd43c3fd25fc2c3d82028",
     "web/goals.css": "0ca139c00ab81b533c5682776f3d7444460d93e3ad9a0a28e0938c4785fa3d58",
     "web/goals.js": "941ad3978a34bece598c351e6a0b26b9e77439554f34fb42a2643ac3fc58cfaf",
     "web/hudchat-embed.css": "d89d21efc7a5b8239d6027c12f2b7ce564031e7b1026526a3f4d4246866ba244",
     "web/hudchat-shim.js": "b0cf173ee00205d7958b70dd7f0b3a4f4ca1f8549a79e7f107367bfca7be7e85",
-    "web/styles.css": "f9c682d00cac109692c320a330771837dc1d8dd449dc29d7c3145a856a22e0d0",
+    "web/styles.css": "b84a66e7cf0db26735cef09310b2cc3f08938a8be718ccfcce979540ed515f4f",
     "web/template.ts": "1f06afb0e449070ba45c30ebb76b9afb016c6dcfc9d07c7d8b45d45ae5f810b4",
     "web/workbook.css": "daae4621a8f9c1404912e78ed1889d05427efeff051ce39f8181f0a0bf8f71b9",
     "web/workbook.js": "de59c1448ff4154fe4e3d6b0ba3f31d3821b2f2e58dd3e3abdf0767afb45b15e"
@@ -882,5 +888,5 @@
     "hud-main.png",
     "sonnet56.png"
   ],
-  "release": "1.2.0"
+  "release": "1.3.0"
 }
