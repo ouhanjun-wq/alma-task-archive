@@ -1,7 +1,7 @@
 {
   "id": "hud-suite",
   "name": "Alma × HUD 三合一工作台",
-  "version": "3.4.0-rc.2",
+  "version": "3.5.0",
   "description": "Alma 原生会话与任务、时间树、用量、目标工作簿、协作与本地会话簿",
   "author": {
     "name": "Alma HUD Trinity"
@@ -102,10 +102,10 @@
             "linen",
             "mist",
             "tide",
-            "silver"
+            "silver", "dusk"
           ],
           "default": "linen",
-          "description": "默认阅读底色（米黄纸张 / 月白 / 青瓷 / 银灰）"
+          "description": "默认阅读底色（米黄纸张 / 月白 / 青瓷 / 银灰 / 暮色）"
         },
         "hudSuite.theme": {
           "type": "string",

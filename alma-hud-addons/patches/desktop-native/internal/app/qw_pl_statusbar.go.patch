@@ -1,6 +1,6 @@
 --- a/desktop-native/internal/app/qw_pl_statusbar.go
 +++ b/desktop-native/internal/app/qw_pl_statusbar.go
-@@ -3,5 +3,8 @@ package app
+@@ -3,5 +3,8 @@
  import (
  	"math"
 +	"slices"
@@ -9,14 +9,14 @@
 +	"strings"
  	"time"
  
-@@ -42,5 +45,5 @@ var (
+@@ -42,5 +45,5 @@
  // priority descending); this keeps that order for a feed that does not.
  // Call on the UI thread, through a.update so the window redraws.
 -func qwPlSetStatusBar(items []qwPlStatusItem) {
 +func qwPlSetStatusBar(items []qwPlStatusItem) bool {
  	var out []qwPlStatusItem
  	for _, it := range items {
-@@ -56,5 +59,21 @@ func qwPlSetStatusBar(items []qwPlStatusItem) {
+@@ -56,5 +59,21 @@
  		return out[i].Priority > out[j].Priority
  	})
 +	if slices.Equal(qwPlItems, out) {
@@ -38,14 +38,14 @@
 +	return true
  }
  
-@@ -74,5 +93,5 @@ func (a *App) qwPlExecuteCommand(pluginID, command string) {
+@@ -74,5 +93,5 @@
  // conversation when that thread is not on screen or it names none. A
  // toolbar button is about no thread, so every pane has it.
 -func (a *App) qwPlStatusBar(c *ui.Context, p *theme.Palette) {
 +func (a *App) qwPlStatusBar(c *ui.Context, p *theme.Palette, tight, iconOnly bool) {
  	if len(qwPlItems) == 0 {
  		return
-@@ -88,4 +107,14 @@ func (a *App) qwPlStatusBar(c *ui.Context, p *theme.Palette) {
+@@ -88,4 +107,14 @@
  	var shown []qwPlStatusItem
  	for _, it := range qwPlItems {
 +		// Only the active pane's HUD meter is rendered in the toolbar slot.
@@ -60,7 +60,7 @@
 +		}
  		if it.Button || qwPlItemHere(it.ThreadID, a.current, routed, panes) {
  			shown = append(shown, it)
-@@ -99,4 +128,7 @@ func (a *App) qwPlStatusBar(c *ui.Context, p *theme.Palette) {
+@@ -99,7 +128,14 @@
  			if it.Button {
  				b := ghostIcon{w: 29.3, radius: radiusMd, icon: iconSize, fg: p.MutedForeground}.build(c.Key(it.ID), p, plpSVG(it.Icon), it.Tooltip)
 +				if tight {
@@ -68,16 +68,14 @@
 +				}
  				if b.Clicked() {
  					a.qwPlExecuteCommand(it.PluginID, it.Command)
-@@ -104,4 +136,8 @@ func (a *App) qwPlStatusBar(c *ui.Context, p *theme.Palette) {
- 				continue
- 			}
-+			if it.ID == "hud-suite:working" && it.PluginID == "hud-suite" {
-+				a.hudWorkingBadge(c, p, it, iconOnly)
+ 				}
 +				continue
 +			}
- 			a.qwPlStatusItem(c, p, it)
- 		}
-@@ -160,4 +196,7 @@ func (a *App) qwPlStatusItem(c *ui.Context, p *theme.Palette, it qwPlStatusItem)
++			if it.ID == "hud-suite:working" && it.PluginID == "hud-suite" {
++				a.hudWorkingBadge(c, p, it, iconOnly)
+ 				continue
+ 			}
+@@ -160,4 +196,7 @@
  		tx.TextColor(fadeColor(tx, "fg", fg, hoverDuration))
  	})
 +	a.qwPlItemTip(c, p, it, span)
@@ -85,7 +83,7 @@
 +func (a *App) qwPlItemTip(c *ui.Context, p *theme.Palette, it qwPlStatusItem, span ui.Element) {
  	if it.Tooltip == "" {
  		return
-@@ -199,2 +238,140 @@ func (a *App) qwPlNotify(message, kind string, duration *time.Duration) {
+@@ -199,2 +238,228 @@
  	}
  }
 +
@@ -120,28 +118,80 @@
 +	ui.Text(c, string([]rune(name)[0])).FontSize(size * .85).FontWeight(600).TextColor(p.Foreground)
 +}
 +
++type hudBadgeMotion struct {
++	signature string
++	changed   time.Time
++}
++
++func hudRoster(tip string) (string, []string, string) {
++	lines := strings.Split(tip, "\n")
++	kids := lines[1:]
++	note := ""
++	if len(kids) == 1 {
++		switch kids[0] {
++		case "无子代理", "无运行项", "有待处理", "状态待核":
++			note = kids[0]
++			kids = nil
++		}
++	}
++	return lines[0], kids, note
++}
++
 +func (a *App) hudWorkingBadge(c *ui.Context, p *theme.Palette, it qwPlStatusItem, tight bool) {
-+	names := strings.Split(it.Tooltip, "\n")
-+	children := names[1:]
++	title, children, note := hudRoster(it.Tooltip)
++	names := []string{title}
 +	key := a.current + "|" + it.ID
 +	if hudOrbit != "" && hudOrbit != key {
 +		hudOrbit = ""
 +	}
-+	b := ui.Row(c.Key("hud-active")).AlignItems(ui.Center).Gap(4).Padding(3, 5).Radius(11).Background(p.Muted).Cursor(ui.CursorPointer)
++	tone := p.MutedForeground
++	switch {
++	case strings.Contains(it.Tooltip, "△") || strings.Contains(title, "待") || strings.Contains(note, "待"):
++		tone = ui.RGB(194, 133, 49)
++	case strings.Contains(title, "运行") || strings.Contains(title, "工作") || len(children) > 0:
++		tone = ui.RGB(38, 159, 124)
++	case strings.Contains(title, "完成"):
++		tone = ui.RGB(77, 132, 188)
++	}
++	b := ui.Row(c.Key("hud-active")).AlignItems(ui.Center).Gap(3).Padding(3, 6).Radius(13).
++		Background(p.Muted.Alpha(.84)).Border(1, tone.Alpha(.28)).Cursor(ui.CursorPointer).Label(it.Text)
 +	if tight {
 +		b.Gap(2).Padding(3, 2)
 +	}
++	if b.Hovered() {
++		b.Background(p.Popover).Border(1, tone.Alpha(.7))
++	}
++	st := ui.Local(b, hudBadgeMotion{}, func() hudBadgeMotion { return hudBadgeMotion{signature: it.Tooltip} })
++	if st.signature != it.Tooltip {
++		st.signature = it.Tooltip
++		st.changed = time.Time{}
++		if !p3Battery() && !strings.Contains(it.Tooltip, "静态") {
++			st.changed = c.Now()
++		}
++	}
++	if age := c.Now().Sub(st.changed); !st.changed.IsZero() && age >= 0 && age < 300*time.Millisecond && !p3Battery() {
++		t := float32(age) / float32(300*time.Millisecond)
++		b.Shadow(0, 1, 6, 1, tone.Alpha(.23*(1-t)))
++		c.After(32 * time.Millisecond)
++	}
 +	b.Children(func() {
-+		ui.Box(c).Size(5, 5).Radius(3).Background(ui.RGB(46, 159, 124))
-+		hudAvatar(c, p, names[0], 12)
++		ui.Box(c).Size(5, 5).Radius(3).Background(tone)
++		hudAvatar(c, p, title, 12)
 +		if tight {
-+			b.Label(it.Text)
 +			return
 +		}
-+		ui.Text(c, it.Text).MaxWidth(94).MaxLines(1).Ellipsis("…").FontSize(10.5).TextColor(p.Foreground)
++		if len(children) > 0 {
++			hudAvatar(c, p, children[0], 11)
++		}
++		width := float32(86)
++		if len(children) == 0 {
++			width = 95
++		}
++		ui.Text(c, it.Text).MaxWidth(width).MaxLines(1).Ellipsis("…").FontSize(10.5).TextColor(p.Foreground)
 +	})
 +	if b.Clicked() {
 +		if len(children) == 0 {
++			hudOrbit = ""
 +			a.qwPlExecuteCommand(it.PluginID, it.Command)
 +			return
 +		}
@@ -153,6 +203,23 @@
 +		}
 +	}
 +	if hudOrbit != key || len(children) == 0 {
++		if hudOrbit == key {
++			hudOrbit = ""
++		}
++		if b.Hovered() {
++			ui.Overlay(c, func() {
++				tip := tipShadow(ui.Column(c.Key("hud-active-tip")).AttachTo(b, ui.AnchorTop, ui.AnchorBottom).Margin(0, 0, 6, 0).MaxWidth(256).Gap(3).Padding(7, 10).Radius(13).Background(p.Popover).Border(1, p.Border), p)
++				tip.Children(func() {
++					ui.Text(c, strings.TrimSuffix(title, " · 静态")).FontSize(11).TextColor(p.Foreground)
++					for _, child := range children[:min(4, len(children))] {
++						ui.Text(c, child).MaxWidth(226).MaxLines(1).Ellipsis("…").FontSize(10).TextColor(p.MutedForeground)
++					}
++					if note != "" {
++						ui.Text(c, note).FontSize(10).TextColor(p.MutedForeground)
++					}
++				})
++			})
++		}
 +		return
 +	}
 +	const batch = 5
@@ -164,19 +231,38 @@
 +		panel := tipShadow(ui.Box(c.Key("hud-orbit")).AttachTo(b, ui.AnchorTop, ui.AnchorBottom).Margin(0, 0, 7, 0).
 +			Size(266, 138).Radius(20).Background(p.Popover).Border(1, p.Border), p)
 +		panel.Children(func() {
++			fan := ui.Local(panel, hudBadgeMotion{}, func() hudBadgeMotion { return hudBadgeMotion{changed: c.Now()} })
++			spread := float32(1)
++			if age := c.Now().Sub(fan.changed); age >= 0 && age < 220*time.Millisecond && !p3Battery() && !strings.HasSuffix(title, " · 静态") {
++				t := float32(age) / float32(220*time.Millisecond)
++				spread = 1 - (1-t)*(1-t)*(1-t)
++				c.After(24 * time.Millisecond)
++			}
 +			for i, name := range group {
 +				pos := .5
 +				if len(group) > 1 {
 +					pos = float64(i) / float64(len(group)-1)
 +				}
 +				angle := math.Pi * (.07 + .86*pos)
-+				x := float32(103 - 99*math.Cos(angle))
-+				y := float32(83 - 74*math.Sin(angle))
-+				ui.Column(c.Key("hud-agent-" + strconv.Itoa(i))).Absolute().Left(x).Top(y).Width(60).AlignItems(ui.Center).Gap(3).Children(func() {
++				x := 103 - spread*float32(99*math.Cos(angle))
++				y := 83 - spread*float32(74*math.Sin(angle))
++				agent := ui.Column(c.Key("hud-agent-" + strconv.Itoa(i))).Absolute().Left(x).Top(y).Width(60).AlignItems(ui.Center).Gap(3).Radius(10).Cursor(ui.CursorPointer).Label(name)
++				if agent.Hovered() {
++					agent.Background(p.Muted)
++				}
++				agent.Children(func() {
 +					ui.Row(c).Size(24, 24).AlignItems(ui.Center).Justify(ui.Center).Radius(12).Background(p.Muted).Children(func() { hudAvatar(c, p, name, 14) })
 +					label := strings.NewReplacer("Gemini Neon", "Neon", "Gemini Carbon", "Carbon", "Claude Sonnet", "Sonnet", "GPT-6.3 Astra", "Astra").Replace(name)
 +					ui.Text(c, label).MaxLines(1).MaxWidth(59).Ellipsis("…").FontSize(10).TextColor(p.PopoverForeground)
 +				})
++				if agent.Clicked() {
++					hudOrbit = ""
++					cmd := it.Command
++					if start+i < 20 && cmd == "hud-suite.showWorking" {
++						cmd = "hud-suite.studioMember" + strconv.Itoa(start+i)
++					}
++					a.qwPlExecuteCommand(it.PluginID, cmd)
++				}
 +			}
 +			closeBtn := ui.Row(c.Key("hud-center")).Absolute().Left(84).Top(85).Width(98).AlignItems(ui.Center).Justify(ui.Center).Gap(4).Cursor(ui.CursorPointer)
 +			closeBtn.Children(func() {

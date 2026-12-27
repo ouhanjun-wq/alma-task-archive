@@ -24,7 +24,7 @@ function readConfig(settings: any): HudSuiteConfig {
   const pollMs = Number(settings.get('hudSuite.pollMs', 4000));
   const maskEmails = Boolean(settings.get('hudSuite.maskEmails', true));
   return {
-    palette: ['linen', 'mist', 'tide', 'silver'].includes(palette) ? palette : 'linen',
+    palette: ['linen', 'mist', 'tide', 'silver','dusk'].includes(palette) ? palette : 'linen',
     theme: ['auto', 'light', 'dark'].includes(theme) ? theme : 'auto',
     motion: ['auto', 'on', 'off'].includes(motion) ? motion : 'auto',
     pollMs: Number.isFinite(pollMs) ? Math.max(2000, Math.min(60000, pollMs)) : 4000,
@@ -215,28 +215,33 @@ export async function activate(context: any) {
   });
   // statusBarManager binds text to currentHookThread(). Restore that context on timer deltas.
   let lastBadge='', bound='', bind:ReturnType<typeof AsyncLocalStorage.snapshot>|undefined;
+  let badgeIds:string[]=[];
   const updateBadge=(d:any)=>{
     if(!bind || !bound || d.focusedId!==bound)return;
     const id='alma:'+bound, nodes=d.liveGraph?.nodes||[];
     const host=nodes.find((n:any)=>n.id===id);
-    if(!host){badge.hide();lastBadge='';return}
+    if(!host){badgeIds=[];badge.hide();lastBadge='';return}
     const rows=nodes.filter((n:any)=>n.directParent===id && n.status==='running');
     const clean=(n:any)=>String(n.modelName||n.shortModel||'未知模型').split(':').pop()!.replace(/[\r\n\t]/g,' ').trim().slice(0,40);
     const compact=(n:any)=>clean(n).replace(/^gpt-6\.3[- ]astra$/i,'Astra').replace(/^claude[- ]sonnet[- ]?/i,'Sonnet ').replace(/^gemini[- ]neon$/i,'Neon').replace(/^gemini[- ]carbon$/i,'Carbon');
-    const title=compact(host), status=host.statusLabel;
+    const pending=nodes.filter((n:any)=>n.directParent===id&&n.status==='waiting');
+    const title=compact(host), status=pending.length?'待看 '+pending.length:host.statusLabel;
     const names=rows.map((n:any)=>(n.leadNo?'#'+n.leadNo+' ':'')+(n.leadNo?compact(n):n.shortModel||clean(n)).replace(/[\r\n\t]/g,' '));
     // The installed MyGo fan requires a second line. An explicit empty state is
     // presentation only and is never inserted into graph data or counts.
+    for(const n of pending)names.push('△ '+compact(n)+' · '+(n.statusLabel||'待核对'));
     if(!names.length){
       const waiting=nodes.some((n:any)=>n.directParent===id&&n.status==='waiting');
       names.push(!d.relationsOK?'状态待核':waiting?'有待处理':nodes.some((n:any)=>n.directParent===id)?'无运行项':'无子代理');
     }
-    const tip=[title+' · '+status,...names].join('\n');
+    badgeIds=[...rows,...pending].map((n:any)=>n.id);
+    const quiet=d.onAC!==true || aggregator.getConfig().motion==='off';
+    const tip=[title+' · '+status+(quiet?' · 静态':''),...names].join('\n');
     if(lastBadge===id+tip)return;
     lastBadge=id+tip;
     bind(()=>{
       badge.tooltip=tip;
-      badge.text=status+(rows.length?' +'+rows.length:'')+' · '+Array.from(title).slice(0,12).join('');
+      badge.text=Array.from(title).slice(0,10).join('')+' · '+(rows.length?rows.length+' 路工作'+(pending.length?' · △'+pending.length:''):status);
       badge.show();
     });
   };
@@ -619,13 +624,19 @@ export async function activate(context: any) {
     }),
   );
 
+  for(let i=0;i<20;i++){
+    disposables.push(commands.register('studioMember'+i,{title:'定位工作成员 '+(i+1),handler:()=>{
+      if(!bound||bound!==currentThreadId()||!badgeIds[i])return {ok:false};
+      panel.show();panel.postMessage({type:'switchTab',tab:'flow',memberId:badgeIds[i],consoleUrl});return {ok:true};
+    }}));
+  }
   for (const name of ['chat.message.willSend', 'chat.message.didReceive', 'chat.subagent.didComplete', 'thread.activated', 'tool.willExecute','tool.didExecute']) {
     try { disposables.push(events.on(name, (input:any) => {
       if (name === 'thread.activated') {
         const id = input?.context?.threadId || input?.threadId;
         activated = !input?.isIncognito && !input?.context?.isIncognito &&
           typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id) ? id : '';
-        if (activated !== bound) { badge.hide(); lastBadge = ''; }
+        if (activated !== bound) { badgeIds=[];badge.hide(); lastBadge = ''; }
         bound = activated;
         if(!meter){trend.select(bound);publishMeter(null)}
         bind = AsyncLocalStorage.snapshot();

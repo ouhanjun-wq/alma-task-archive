@@ -53,7 +53,7 @@ def package(out):
     run(['go','build','-mod=readonly','-o',a/'bin/alma-server','./cmd/alma-server'],a/'server-go')
     info=json.loads((native/'mygo.json').read_text())['macos']['infoPlist']
     info.pop('CFBundleURLTypes',None);info.pop('CFBundleDocumentTypes',None)
-    info.update(CFBundleName='Alma Studio',CFBundleIdentifier='local.alma.hudstudio',CFBundleExecutable='Alma',CFBundlePackageType='APPL',CFBundleVersion='3045',CFBundleShortVersionString='0.4.3045',F521Build='F521-Inline-PartB-20261226-public-1.1.0',NSHighResolutionCapable=True)
+    info.update(CFBundleName='Alma Studio',CFBundleIdentifier='local.alma.hudstudio',CFBundleExecutable='Alma',CFBundlePackageType='APPL',CFBundleVersion='3045',CFBundleShortVersionString='0.4.3045',F521Build='F521-Inline-PartB-20261226-public-1.2.0',NSHighResolutionCapable=True)
     (contents/'Info.plist').write_bytes(plistlib.dumps(info))
     run(['codesign','--force','--sign','-','--timestamp=none',out/app])
     profile=out/'profile'
@@ -61,9 +61,9 @@ def package(out):
         (profile/k).mkdir(parents=True,exist_ok=True)
     (profile/'.local/bin/alma').symlink_to('../../../alma/bin/alma')
     shutil.copytree(out/'hud-suite',profile/'.config/alma/plugins/hud-suite')
-    (out/marker).write_text('1.1.0\n')
+    (out/marker).write_text('1.2.0\n')
 def test(out):
-    need((out/marker).read_text().strip()=='1.1.0','不是本版')
+    need((out/marker).read_text().strip()=='1.2.0','不是本版')
     py('rebuild.py','verify',out)
     run(['codesign','--verify','--strict',out/app])
     run(['codesign','--verify','--strict',out/'alma/computer-use/Alma Computer Use.app'])
@@ -105,6 +105,6 @@ if __name__=='__main__':
     elif op==['check']:test(root)
     elif op==['rollback']:
         retired=root.with_name('AlmaStudio.saved')
-        need(not root.is_symlink() and (root/marker).read_text().strip()=='1.1.0' and not retired.exists() and not retired.is_symlink(),'拒绝覆盖或移动未知目录')
+        need(not root.is_symlink() and (root/marker).read_text().strip()=='1.2.0' and not retired.exists() and not retired.is_symlink(),'拒绝覆盖或移动未知目录')
         root.rename(retired);print('已移入',retired)
     else:raise SystemExit('install | check | rollback')

@@ -51,3 +51,16 @@ func TestHudWorkingFan(t *testing.T) {
 		t.Fatal("stale agents")
 	}
 }
+
+func TestStudioRoster(t *testing.T) {
+	for _, note := range []string{"无子代理", "无运行项", "有待处理", "状态待核"} {
+		_, members, text := hudRoster("Host\n" + note)
+		if len(members) != 0 || note != text {
+			t.Fatal("placeholder treated as agent")
+		}
+	}
+	_, members, _ := hudRoster("Host\nA\n△ B")
+	if len(members) != 2 {
+		t.Fatal("lost a real agent")
+	}
+}

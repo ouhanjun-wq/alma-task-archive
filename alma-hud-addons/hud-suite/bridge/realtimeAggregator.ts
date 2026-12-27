@@ -18,7 +18,7 @@ import {
 import type { ModelOrchestrator, RoutingSnapshot } from './orchestrator';
 
 export interface HudSuiteConfig {
-  palette: 'linen' | 'mist' | 'tide' | 'silver';
+  palette: 'linen' | 'mist' | 'tide' | 'silver' | 'dusk';
   theme: 'auto' | 'light' | 'dark';
   motion: 'auto' | 'on' | 'off';
   pollMs: number;
@@ -643,11 +643,11 @@ export class RealtimeAggregator extends EventEmitter {
   private onAC:boolean|undefined=undefined;
   private powerAt=0;
   private readPower(){
-    if(process.platform!=='darwin'||Date.now()-this.powerAt<60000)return;
+    if(process.platform!=='darwin'||Date.now()-this.powerAt<10000)return;
     this.powerAt=Date.now();
     execFile('/usr/bin/pmset',['-g','batt'],{timeout:1200},(err,stdout)=>{
-      if(this.disposed || err || !/AC Power|Battery Power/.test(stdout))return;
-      const ac=stdout.includes('AC Power');
+      if(this.disposed)return;
+      const ac=!err && stdout.includes('AC Power');
       if(this.onAC!==ac){this.onAC=ac;this.schedulePublish();}
     });
   }

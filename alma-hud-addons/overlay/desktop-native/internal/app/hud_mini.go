@@ -33,7 +33,8 @@ func (a *App) hudToggleMini() {
 		MinHeight:       300,
 		Panel:           true,
 		TitleBarStyle:   mygo.TitleBarHidden,
-		BackgroundColor: "light-dark(#f7f3ea, #1c1a17)",
+		Vibrancy:        mygo.VibrancyHUD,
+		BackgroundColor: "transparent",
 	})
 	hud.ConfigureMiniPanel(win)
 	_ = win.Page().LoadURL(u)
